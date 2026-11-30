@@ -1,6 +1,7 @@
 
 <?php
 session_start();
+require_once __DIR__ . "/auth.php";
 
 require_once "../dbconn.php";
 require_once "../classes/applicant.php";
@@ -10,9 +11,26 @@ if (!isset($_SESSION['user_id'])) {
     exit();
 }
 
+if (!empty($_SESSION['must_change_password'])) {
+    header("Location: change_password.php");
+    exit();
+}
+
 $conn = new Applicant($pdo);
 
 $applications = $conn->fetch_resident_applications($_SESSION['user_id']);
+$summaryStmt = $pdo->prepare(
+    "SELECT
+        COUNT(*) AS applied_programs,
+        COALESCE(SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END), 0) AS approved_programs,
+        (SELECT COUNT(*) FROM assistance_program WHERE status = 'Active') AS active_programs
+     FROM application
+     WHERE user_id = :user_id"
+);
+$summaryStmt->execute([
+    ':user_id' => (int)$_SESSION['user_id'],
+]);
+$programSummary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 ?>
 
 <!DOCTYPE html>
@@ -40,6 +58,7 @@ $applications = $conn->fetch_resident_applications($_SESSION['user_id']);
 
         <a href="index.php" class="active">My Dashboard</a>
         <a href="profile.php">My Profile</a>
+        <a href="programs.php">Programs</a>
         <a href="../application/index.php">Apply Now</a>
         <a href="logout.php">Logout</a>
 
@@ -51,11 +70,28 @@ $applications = $conn->fetch_resident_applications($_SESSION['user_id']);
             <h2>My Aid Application</h2>
         </div>
 
-        <div class="content-grid">
+        <div class="stats-container">
+            <section class="stat-card">
+                <p>Total Applied Programs</p>
+                <h1><?php echo (int)$programSummary['applied_programs']; ?></h1>
+            </section>
 
-            <section class="panel">
+            <section class="stat-card">
+                <p>Total Active Programs</p>
+                <h1><?php echo (int)$programSummary['active_programs']; ?></h1>
+            </section>
 
-                <h3>My Applications</h3>
+            <section class="stat-card">
+                <p>Approved Programs</p>
+                <h1><?php echo (int)$programSummary['approved_programs']; ?></h1>
+            </section>
+        </div>
+
+        <div class="resident-dashboard-content">
+
+            <section class="resident-dashboard">
+
+                <div class="resident-dashboard-list">
 
                 <?php if (!empty($applications)) { ?>
 
@@ -99,6 +135,9 @@ $applications = $conn->fetch_resident_applications($_SESSION['user_id']);
                                 echo htmlspecialchars($application['email']);
                                 ?>
                             </p>
+                            <p>Reference Number: <strong><?php echo htmlspecialchars($application['reference_no'] ?? ('Application #' . $application['applicant_id'])); ?></strong></p>
+                            <p>Document Verification: <?php echo htmlspecialchars($application['document_verification'] ?? 'Pending'); ?></p>
+                            <?php if (!empty($application['assessment_remarks'])): ?><p>Assessment Remarks: <?php echo htmlspecialchars($application['assessment_remarks']); ?></p><?php endif; ?>
 
                             <p>Application Status:</p>
 
@@ -127,6 +166,7 @@ $applications = $conn->fetch_resident_applications($_SESSION['user_id']);
                     </div>
 
                 <?php } ?>
+                </div>
 
             </section>
 

@@ -1,4 +1,5 @@
 <?php
+	require_once __DIR__ . "/auth.php";
 	require_once "../dbconn.php";
 	require_once "../classes/worker.php";
 
@@ -83,7 +84,7 @@
 
 							<div class="form-field">
 								<label for="contact">Contact Number</label>
-								<input type="tel" id="contact" name="contact" value="<?php echo htmlspecialchars($row['contact']); ?>" required>
+								<input type="text" id="contact" name="contact" minlength="11" maxlength="11" pattern="[0-9]{11}" inputmode="numeric" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11)" title="Contact number must contain exactly 11 digits." value="<?php echo htmlspecialchars($row['contact']); ?>" required>
 							</div>
 
 							<div class="form-field">

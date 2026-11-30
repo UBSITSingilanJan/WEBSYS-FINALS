@@ -31,9 +31,6 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
         <label>Suffix
             <input class="form-control" type="text" name="suffix" maxlength="20" placeholder="Jr., Sr., III" value="<?= $profileValue('suffix') ?>">
         </label>
-        <label>Nickname
-            <input class="form-control" type="text" name="nickname" maxlength="100" value="<?= $profileValue('nickname') ?>">
-        </label>
         <label>Date of birth *
             <input class="form-control" type="date" id="resident-birthdate" name="birthdate" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('birthdate') ?>" required>
         </label>
@@ -57,10 +54,10 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
             </select>
         </label>
         <label>Contact number *
-            <input class="form-control" type="tel" name="contact" maxlength="11" pattern="[0-9]{7,11}" placeholder="Digits only" value="<?= $profileValue('contact') ?>" required>
+            <input class="form-control" type="text" name="contact" minlength="11" maxlength="11" pattern="[0-9]{11}" inputmode="numeric" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 11)" title="Contact number must contain exactly 11 digits." value="<?= $profileValue('contact') ?>" required>
         </label>
-        <label>Place of birth
-            <input class="form-control" type="text" name="birthplace" maxlength="100" value="<?= $profileValue('birthplace') ?>" data-application-required <?= !empty($requireAidProfileFields) ? 'required' : '' ?>>
+        <label>Place of birth *
+            <input class="form-control" type="text" name="birthplace" maxlength="100" value="<?= $profileValue('birthplace') ?>" required>
         </label>
     </div>
 </section>
@@ -90,6 +87,28 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
     }
 </script>
 
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const residencyType = document.getElementById('residency-type');
+        const moveInDateField = document.getElementById('move-in-date-field');
+        const moveInDateInput = document.getElementById('move-in-date');
+
+        if (!residencyType || !moveInDateField || !moveInDateInput) return;
+
+        const updateMoveInDateVisibility = () => {
+            const isTemporary = residencyType.value === 'Temporary Resident';
+            moveInDateField.hidden = !isTemporary;
+            moveInDateField.style.display = isTemporary ? 'flex' : 'none';
+            moveInDateInput.required = isTemporary;
+            moveInDateInput.disabled = !isTemporary;
+            if (!isTemporary) moveInDateInput.value = '';
+        };
+
+        residencyType.addEventListener('change', updateMoveInDateVisibility);
+        updateMoveInDateVisibility();
+    });
+</script>
+
 <section class="application-form-section" aria-labelledby="address-heading">
     <h4 id="address-heading">Residential Address</h4>
     <div class="application-fields-grid">
@@ -102,8 +121,16 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
         <label>Barangay *
             <input class="form-control" type="text" name="barangay" maxlength="100" value="<?= $profileValue('barangay') ?>" required>
         </label>
-        <label>Date moved into this barangay *
-            <input class="form-control" type="date" name="move_in_date" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('move_in_date') ?>" <?= !empty($requireAidProfileFields) ? 'readonly' : '' ?> required>
+        <label>Residency type *
+            <select class="form-control" name="residency_type" id="residency-type" required>
+                <option value="">Select residency type</option>
+                <?php foreach (['Permanent Resident', 'Temporary Resident'] as $option): ?>
+                    <option value="<?= $option ?>" <?= ($profileValues['residency_type'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label id="move-in-date-field" class="application-full" <?= ($profileValues['residency_type'] ?? '') !== 'Temporary Resident' ? 'hidden' : '' ?>>Date moved into this barangay *
+            <input class="form-control" type="date" name="move_in_date" id="move-in-date" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('move_in_date') ?>" <?= !empty($requireAidProfileFields) ? 'readonly' : '' ?> <?= ($profileValues['residency_type'] ?? '') === 'Temporary Resident' ? 'required' : '' ?>>
             <?php if (!empty($requireAidProfileFields)): ?>
                 <span class="application-help">This date is used to assess your six-month residency requirement.</span>
             <?php endif; ?>
@@ -114,8 +141,8 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
         <label>Province *
             <input class="form-control" type="text" name="province" maxlength="100" value="<?= $profileValue('province') ?>" required>
         </label>
-        <label>ZIP code
-            <input class="form-control" type="text" name="zipcode" maxlength="20" value="<?= $profileValue('zipcode') ?>">
+        <label>ZIP code *
+            <input class="form-control" type="text" name="zipcode" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" value="<?= $profileValue('zipcode') ?>" required>
         </label>
     </div>
 </section>
@@ -140,19 +167,13 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
         <label>Monthly income (PHP)
             <input class="form-control" type="number" name="monthly_income" min="0" step="0.01" value="<?= $profileValue('monthly_income') ?>">
         </label>
-        <label>Talents / skills
-            <textarea class="form-control" name="talents" rows="2" maxlength="1000"><?= $profileValue('talents') ?></textarea>
-        </label>
-        <label>Profitable / marketable skills
-            <textarea class="form-control" name="marketable_skills" rows="2" maxlength="1000"><?= $profileValue('marketable_skills') ?></textarea>
-        </label>
     </div>
 </section>
 
 <section class="application-form-section" aria-labelledby="health-heading">
     <h4 id="health-heading">Health Information</h4>
     <div class="application-fields-grid">
-        <label>Health conditions (if any)
+        <label class="application-full">Health conditions (if any)
             <textarea class="form-control" name="health_condition" rows="3" maxlength="2000" placeholder="List any conditions or enter None"><?= $profileValue('health_condition') ?></textarea>
         </label>
     </div>

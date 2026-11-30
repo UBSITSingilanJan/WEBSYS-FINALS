@@ -11,6 +11,11 @@ if (
     exit();
 }
 
+if (!empty($_SESSION['must_change_password'])) {
+    header("Location: ../resident/change_password.php");
+    exit();
+}
+
 require_once "../dbconn.php";
 require_once "../classes/applicant.php";
 require_once "../classes/program_manager.php";
@@ -22,6 +27,10 @@ $residentManager = new Resident($pdo);
 $programManager = new ProgramManager($pdo);
 $activePrograms = $programManager->fetch_active_programs();
 $userId = (int)$_SESSION['user_id'];
+$appliedProgramsStmt = $pdo->prepare("SELECT aid_type FROM application WHERE user_id = :user_id");
+$appliedProgramsStmt->execute([':user_id' => $userId]);
+$appliedProgramNames = $appliedProgramsStmt->fetchAll(PDO::FETCH_COLUMN);
+$appliedProgramLookup = array_fill_keys($appliedProgramNames, true);
 $row = $applicantManager->fetch_profile_data($userId);
 if (!$row) {
     http_response_code(400);
@@ -29,10 +38,16 @@ if (!$row) {
 }
 
 $eligibilityDate = ResidentProfile::aid_eligibility_date($row['move_in_date'] ?? null);
-$isAidEligible = $eligibilityDate !== null && $eligibilityDate <= new DateTimeImmutable('today');
+$isPermanentResident = ($row['residency_type'] ?? '') === 'Permanent Resident';
+$isAidEligible = $isPermanentResident || ($eligibilityDate !== null && $eligibilityDate <= new DateTimeImmutable('today'));
 $uploadError = null;
 $profileValues = $row;
-$aidType = '';
+$requestedProgram = is_string($_GET['program'] ?? null) ? trim($_GET['program']) : '';
+$aidType = ($requestedProgram !== '' && !isset($appliedProgramLookup[$requestedProgram]) && $programManager->is_active_program($requestedProgram)) ? $requestedProgram : '';
+$selectedRequirements = [];
+$alreadyApplied = false;
+$duplicateMessage = '';
+
 
 if (isset($_POST['apply_btn']) && $isAidEligible) {
     $profileResult = ResidentProfile::from_post($_POST);
@@ -41,8 +56,23 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
     $uploadedFiles = [];
     $uploadError = $profileResult['error'];
 
+    if ($uploadError === null && $aidType !== '') {
+        $duplicateCheck = $pdo->prepare("SELECT COUNT(*) FROM application WHERE user_id = :user_id AND aid_type = :aid_type");
+        $duplicateCheck->execute([':user_id' => $userId, ':aid_type' => $aidType]);
+        $alreadyApplied = (int)$duplicateCheck->fetchColumn() > 0;
+        if ($alreadyApplied) {
+            $uploadError = "You have already applied for this program. You cannot submit another application for the same program.";
+        }
+    }
+
     if ($uploadError === null && !$programManager->is_active_program($aidType)) {
         $uploadError = "Select an active assistance program.";
+    }
+    if ($uploadError === null) {
+        $selectedRequirements = $programManager->fetch_requirements_for_program($aidType);
+        if (count($selectedRequirements) === 0) {
+            $uploadError = "The selected program has no document requirements configured. Please contact the barangay office.";
+        }
     }
     if ($uploadError === null && $profileResult['data']['education'] === '') {
         $uploadError = "Select the highest educational attainment.";
@@ -53,19 +83,15 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
     }
 
     $documentsUpload = $_FILES['documents'] ?? null;
-    if (
-        $uploadError === null &&
-        (
-            !is_array($documentsUpload) ||
-            !isset($documentsUpload['error'], $documentsUpload['name'], $documentsUpload['tmp_name'], $documentsUpload['size']) ||
-            !is_array($documentsUpload['error']) ||
-            !is_array($documentsUpload['name']) ||
-            !is_array($documentsUpload['tmp_name']) ||
-            !is_array($documentsUpload['size']) ||
-            count($documentsUpload['error']) === 0
-        )
-    ) {
-        $uploadError = "Please select at least one supporting document.";
+    if ($uploadError === null && (
+        !is_array($documentsUpload) ||
+        !isset($documentsUpload['error'], $documentsUpload['name'], $documentsUpload['tmp_name'], $documentsUpload['size']) ||
+        !is_array($documentsUpload['error']) ||
+        !is_array($documentsUpload['name']) ||
+        !is_array($documentsUpload['tmp_name']) ||
+        !is_array($documentsUpload['size'])
+    )) {
+        $uploadError = "Please upload every document required by the selected program.";
     }
 
     if ($uploadError === null) {
@@ -77,43 +103,37 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
         ];
         $finfo = new finfo(FILEINFO_MIME_TYPE);
 
-        foreach ($documentsUpload['error'] as $key => $error) {
+        foreach ($selectedRequirements as $index => $requirement) {
+            $error = $documentsUpload['error'][$index] ?? UPLOAD_ERR_NO_FILE;
             if ($error !== UPLOAD_ERR_OK) {
-                $uploadError = "A supporting document could not be uploaded.";
+                $uploadError = "Please upload the required document: " . $requirement . ".";
                 break;
             }
 
-            $tmpName = $documentsUpload['tmp_name'][$key] ?? '';
-            $fileSize = $documentsUpload['size'][$key] ?? 0;
-            if (
-                !is_string($tmpName) ||
-                !is_uploaded_file($tmpName) ||
-                !is_numeric($fileSize) ||
-                (int)$fileSize <= 0 ||
-                (int)$fileSize > 5 * 1024 * 1024
-            ) {
-                $uploadError = "Each supporting document must be a valid file no larger than 5 MB.";
+            $tmpName = $documentsUpload['tmp_name'][$index] ?? '';
+            $fileSize = $documentsUpload['size'][$index] ?? 0;
+            if (!is_string($tmpName) || !is_uploaded_file($tmpName) || !is_numeric($fileSize) || (int)$fileSize <= 0 || (int)$fileSize > 5 * 1024 * 1024) {
+                $uploadError = $requirement . " must be a valid file no larger than 5 MB.";
                 break;
             }
 
             $fileType = $finfo->file($tmpName);
             if (!isset($allowedTypes[$fileType])) {
-                $uploadError = "Supporting documents must be JPEG, PNG, WebP, or PDF files.";
+                $uploadError = $requirement . " must be a JPEG, PNG, WebP, or PDF file.";
                 break;
             }
 
             $fileData = file_get_contents($tmpName);
             if ($fileData === false) {
-                $uploadError = "A supporting document could not be read.";
+                $uploadError = "The required document could not be read: " . $requirement . ".";
                 break;
             }
 
-            $originalName = $documentsUpload['name'][$key] ?? '';
+            $originalName = $documentsUpload['name'][$index] ?? '';
             if (!is_string($originalName)) {
-                $uploadError = "A supporting document has an invalid filename.";
+                $uploadError = "Invalid filename for " . $requirement . ".";
                 break;
             }
-
             $originalName = basename(str_replace('\\', '/', $originalName));
             $originalName = preg_replace('/[\x00-\x1F\x7F]/', '', $originalName);
             $originalName = substr(trim($originalName), 0, 255);
@@ -122,6 +142,7 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
             }
 
             $uploadedFiles[] = [
+                'requirement_label' => $requirement,
                 'original_name' => $originalName,
                 'mime_type' => $fileType,
                 'file_data' => $fileData,
@@ -160,7 +181,7 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="resident-application-document">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -177,6 +198,8 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
 
     <?php if ($uploadError !== null): ?>
         <p class="application-error" role="alert"><?= htmlspecialchars($uploadError, ENT_QUOTES, 'UTF-8') ?></p>
+    <?php elseif ($requestedProgram !== '' && isset($appliedProgramLookup[$requestedProgram])): ?>
+        <p class="application-error" role="status">You have already applied for <?= htmlspecialchars($requestedProgram, ENT_QUOTES, 'UTF-8') ?>. You cannot apply for the same program twice.</p>
     <?php endif; ?>
 
     <?php if (!$isAidEligible): ?>
@@ -209,11 +232,11 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
             <h4 id="aid-heading">Financial Assistance Application</h4>
             <div class="application-fields-grid">
                 <label class="application-full">Assistance program *
-                    <select class="form-control" name="aid_type" required>
+                    <select class="form-control" id="aidTypeSelect" name="aid_type" required>
                         <option value="">Select an active assistance program</option>
                         <?php foreach ($activePrograms as $activeProgram): ?>
-                            <option value="<?= htmlspecialchars($activeProgram['program_name'], ENT_QUOTES, 'UTF-8') ?>" <?= $aidType === $activeProgram['program_name'] ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($activeProgram['program_name'], ENT_QUOTES, 'UTF-8') ?>
+                            <option value="<?= htmlspecialchars($activeProgram['program_name'], ENT_QUOTES, 'UTF-8') ?>" data-requirements="<?= htmlspecialchars(json_encode(array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)$activeProgram['description']))))), ENT_QUOTES, 'UTF-8') ?>" <?= $aidType === $activeProgram['program_name'] ? 'selected' : '' ?> <?= isset($appliedProgramLookup[$activeProgram['program_name']]) ? 'disabled' : '' ?>>
+                                <?= htmlspecialchars($activeProgram['program_name'], ENT_QUOTES, 'UTF-8') ?><?= isset($appliedProgramLookup[$activeProgram['program_name']]) ? ' (Already applied)' : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -221,10 +244,11 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
                 <?php if (empty($activePrograms)): ?>
                     <p class="no-program-message application-full" role="status">There are no active assistance programs available right now.</p>
                 <?php endif; ?>
-                <label class="application-full">Supporting documents *
-                    <span class="application-help">Upload JPEG, PNG, WebP, or PDF files, up to 5 MB each. Files are stored with this application.</span>
-                    <input class="application-file" type="file" name="documents[]" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" required>
-                </label>
+                <div class="application-full" id="requiredDocumentsContainer">
+                    <strong>Required documents</strong>
+                    <p class="application-help">Select a program to see its required documents. Upload JPEG, PNG, WebP, or PDF files, up to 5 MB each.</p>
+                    <div id="requiredDocumentInputs"><p class="application-help">Choose an assistance program first.</p></div>
+                </div>
             </div>
         </section>
 
@@ -234,5 +258,43 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
         </div>
     </form>
 </main>
+<script>
+(function () {
+    const select = document.getElementById('aidTypeSelect');
+    const container = document.getElementById('requiredDocumentInputs');
+    if (!select || !container) return;
+
+    function renderRequirements() {
+        container.replaceChildren();
+        const option = select.options[select.selectedIndex];
+        let requirements = [];
+        try { requirements = JSON.parse(option?.dataset.requirements || '[]'); } catch (error) { requirements = []; }
+        if (!requirements.length) {
+            const message = document.createElement('p');
+            message.className = 'application-help';
+            message.textContent = select.value ? 'No document requirements have been configured for this program.' : 'Choose an assistance program first.';
+            container.appendChild(message);
+            return;
+        }
+        requirements.forEach((requirement, index) => {
+            const label = document.createElement('label');
+            label.className = 'application-full';
+            label.style.display = 'block';
+            label.style.marginTop = '12px';
+            label.textContent = requirement + ' *';
+            const input = document.createElement('input');
+            input.className = 'application-file';
+            input.type = 'file';
+            input.name = 'documents[' + index + ']';
+            input.accept = '.jpg,.jpeg,.png,.webp,.pdf';
+            input.required = true;
+            label.appendChild(input);
+            container.appendChild(label);
+        });
+    }
+    select.addEventListener('change', renderRequirements);
+    renderRequirements();
+})();
+</script>
 </body>
 </html>

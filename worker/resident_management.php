@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/auth.php';
 
 if (
     !isset($_SESSION['user_id']) ||
@@ -51,12 +52,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
     $resident = $profileResult['data'] ? array_merge($_POST, $profileResult['data']) : $_POST;
     $resident['email'] = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
     $error = $profileResult['error'] ?? '';
-    if (
+    $accountPassword = is_string($_POST['account_password'] ?? null) ? $_POST['account_password'] : '';
+    if ($error === '' && !$isEditing && $resident['email'] === '') {
+        $error = 'Enter an email address for the resident account.';
+    } elseif (
         $error === '' &&
-        $resident['email'] !== '' &&
-        (strlen($resident['email']) > 100 || !filter_var($resident['email'], FILTER_VALIDATE_EMAIL))
+        ($resident['email'] !== '' && (strlen($resident['email']) > 100 || !filter_var($resident['email'], FILTER_VALIDATE_EMAIL)))
     ) {
         $error = 'Enter a valid email address.';
+    } elseif ($error === '' && !$isEditing && !preg_match('/^[0-9]$/', $accountPassword)) {
+        $error = 'The temporary password must be exactly one digit.';
     }
 
     $addressParts = array_filter([
@@ -236,8 +241,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
                         $residentManager->update_resident($residentId, $resident);
                         $_SESSION['resident_flash'] = 'Resident information updated.';
                     } else {
-                        $residentId = $residentManager->create_resident($resident);
-                        $_SESSION['resident_flash'] = 'Resident added to the masterlist.';
+                        $createAccount = $pdo->prepare(
+                            "INSERT INTO user (firstname, lastname, email, password, role, must_change_password) VALUES (:firstname, :lastname, :email, :password, 'resident', 1)"
+                        );
+                        $createAccount->execute([
+                            ':firstname' => $resident['firstname'],
+                            ':lastname' => $resident['lastname'],
+                            ':email' => $resident['email'],
+                            ':password' => password_hash($accountPassword, PASSWORD_DEFAULT),
+                        ]);
+                        $newUserId = (int)$pdo->lastInsertId();
+                        $residentId = $residentManager->create_resident($resident, $newUserId);
+                        $_SESSION['resident_flash'] = 'Resident and login account created. The resident must change the temporary password at first login.';
 
                         if ($createApplication) {
                             $applicantManager->insert_data(
@@ -323,23 +338,9 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
         .resident-actions a { background: #666; }
         .resident-search { display: flex; gap: 10px; margin-bottom: 16px; }
         .resident-notice { margin-bottom: 15px; padding: 12px; border-radius: 5px; background: #fff3cd; color: #664d03; }
-        .resident-table { width: 100%; min-width: 0; table-layout: fixed; }
-        .resident-table th, .resident-table td { padding: 8px; white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
+        .resident-table th, .resident-table td { padding: 8px; font-size: 12px; }
         .resident-table th { font-size: 11px; }
         .resident-table td:last-child a { display: block; width: 100%; margin: 0 0 5px; padding: 6px; text-align: center; white-space: normal; font-size: 11px; }
-        @media (max-width: 900px) {
-            .resident-table, .resident-table tbody { display: block; width: 100%; }
-            .resident-table colgroup { display: none; }
-            .resident-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-            .resident-table tbody tr { display: block; margin-bottom: 12px; padding: 4px 10px; border: 1px solid #e6ebf1; border-radius: 8px; }
-            .resident-table tbody td { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr); gap: 10px; width: 100%; padding: 9px 0; border-bottom: 1px solid #eef1f5; }
-            .resident-table tbody td::before { content: attr(data-label); color: #6b7c8f; font-size: 10px; font-weight: 600; text-transform: uppercase; }
-            .resident-table tbody td.empty-message { display: block; text-align: center; }
-            .resident-table tbody td.empty-message::before { content: none; }
-        }
-        @media (max-width: 480px) {
-            .resident-table tbody td { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-        }
         @media (max-width: 600px) { .resident-form { grid-template-columns: 1fr; } .resident-form .full-width { grid-column: auto; } }
     </style>
 </head>
@@ -427,65 +428,16 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
                         <h4 id="resident-contact-heading">Resident Contact</h4>
                         <div class="application-fields-grid">
                             <label>Email address
-                                <input class="form-control" type="email" name="email" maxlength="100" value="<?php echo $escape($displayResident['email'] ?? ''); ?>">
+                                <input class="form-control" type="email" name="email" maxlength="100" value="<?php echo $escape($displayResident['email'] ?? ''); ?>" <?php echo !$isEditing ? 'required' : ''; ?>>
                             </label>
+                            <?php if (!$isEditing): ?>
+                                <label>Temporary password
+                                    <input class="form-control" type="password" name="account_password" minlength="1" maxlength="1" pattern="[0-9]" inputmode="numeric" title="Enter exactly one digit (0–9)." autocomplete="new-password" required>
+                                </label>
+                                <p class="application-help">Enter exactly one digit (0–9). The resident will be required to create a new password of at least 8 characters on the first login.</p>
+                            <?php endif; ?>
                         </div>
                     </section>
-
-                    <?php if (!$isEditing): ?>
-                        <div class="application-create full-width">
-                            <div class="application-heading">
-                                <h3>Financial assistance application</h3>
-                                <p>Optional. Save the resident only, or create a pending application at the same time.</p>
-                            </div>
-                            <label class="application-create-toggle">
-                                <input
-                                    type="checkbox"
-                                    id="create-application"
-                                    name="create_application"
-                                    value="1"
-                                    <?php echo $createApplication ? 'checked' : ''; ?>
-                                    aria-controls="application-fields"
-                                >
-                                <span>Create an application for this resident now</span>
-                            </label>
-
-                            <div class="application-fields" id="application-fields">
-                                <section class="application-form-section">
-                                    <h4>Application details</h4>
-                                    <p class="application-help">The complete profile above will be used for the pending application. Choose the assistance program and attach its supporting documents.</p>
-                                    <div class="application-fields-grid">
-                                        <label class="application-full">Assistance program *
-                                            <select class="form-control" name="application[aid_type]" data-application-required <?php echo empty($activePrograms) ? 'disabled' : ''; ?>>
-                                                <option value="">Select assistance program</option>
-                                                <?php foreach ($activePrograms as $activeProgram): ?>
-                                                    <option value="<?php echo $escape($activeProgram['program_name']); ?>" <?php echo $postedAidType === $activeProgram['program_name'] ? 'selected' : ''; ?>>
-                                                        <?php echo $escape($activeProgram['program_name']); ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </label>
-                                        <?php if (empty($activePrograms)): ?>
-                                            <p class="application-help application-full">There are no active assistance programs. You can still save the resident without an application.</p>
-                                        <?php endif; ?>
-                                    </div>
-                                </section>
-
-                                <section class="application-form-section">
-                                    <h4>Supporting documents *</h4>
-                                    <p class="application-help">Upload JPEG, PNG, WebP, or PDF files, up to 5 MB each. At least one is required for an application.</p>
-                                    <input
-                                        class="application-file"
-                                        type="file"
-                                        name="application_documents[]"
-                                        multiple
-                                        accept=".jpg,.jpeg,.png,.webp,.pdf"
-                                        data-application-required
-                                    >
-                                </section>
-                            </div>
-                        </div>
-                    <?php endif; ?>
 
                     <div class="resident-actions full-width">
                         <button type="submit">Save Resident</button>
@@ -496,21 +448,6 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
         <?php endif; ?>
     </main>
 </div>
-<script>
-    const applicationToggle = document.getElementById('create-application');
-    const applicationFields = document.getElementById('application-fields');
 
-    if (applicationToggle && applicationFields) {
-        const syncApplicationFields = () => {
-            applicationFields.hidden = !applicationToggle.checked;
-            applicationToggle.setAttribute('aria-expanded', applicationToggle.checked ? 'true' : 'false');
-            document.querySelectorAll('[data-application-required]').forEach((field) => {
-                field.required = applicationToggle.checked;
-            });
-        };
-        applicationToggle.addEventListener('change', syncApplicationFields);
-        syncApplicationFields();
-    }
-</script>
 </body>
 </html>

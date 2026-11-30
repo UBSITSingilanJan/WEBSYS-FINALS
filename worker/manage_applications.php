@@ -1,6 +1,7 @@
 
 <?php
 session_start();
+require_once __DIR__ . '/auth.php';
 
 if (
     !isset($_SESSION['user_id']) ||
@@ -19,7 +20,7 @@ require_once "../classes/resident_profile.php";
 $manager = new ApplicationManager($pdo);
 $residentManager = new Resident($pdo);
 
-// Escape output
+
 function e($value) {
     return htmlspecialchars(
         (string)($value ?? ""),
@@ -28,7 +29,7 @@ function e($value) {
     );
 }
 
-// Redirect while preserving search and optionally reopening a release form
+
 function redirect_page($openApplicantId = null) {
 
     $search = trim($_POST['q'] ?? $_GET['q'] ?? "");
@@ -50,7 +51,7 @@ function redirect_page($openApplicantId = null) {
     exit();
 }
 
-// Handle POST requests
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = $_POST['action'] ?? "";
@@ -84,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect_page();
     }
 
-    // UPDATE APPLICATION STATUS
+    
     if ($action === "update_status") {
 
         $status = $_POST['status'] ?? "";
@@ -105,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect_page();
     }
 
-    // CREATE FIRST RELEASE
+    
     if ($action === "record_release") {
 
         $amount = $_POST['amount'] ?? "";
@@ -121,11 +122,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $_SESSION['flash'] = $result['message'];
 
-        // Reopen the release form after saving
+        
         redirect_page($applicant_id);
     }
 
-    // UPDATE EXISTING RELEASE
+    
     if ($action === "update_release") {
 
         $release_id = filter_var(
@@ -154,7 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = $result['message'];
         }
 
-        // Reopen the form with the updated information
+        
         redirect_page($applicant_id);
     }
 
@@ -163,7 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect_page();
 }
 
-// GET DATA
+
 $search = trim($_GET['q'] ?? "");
 
 $openApplicantId = filter_var(
@@ -200,7 +201,7 @@ unset($_SESSION['flash']);
 
     <title>Manage Applications</title>
 
-    <!-- CSS Files -->
+    
     <link rel="stylesheet" href="../theme.css">
     <link
         rel="stylesheet"
@@ -215,7 +216,7 @@ unset($_SESSION['flash']);
 
     <?php $activePage = 'applications'; require __DIR__ . '/sidebar.php'; ?>
 
-    <!-- MAIN CONTENT -->
+    
     <main class="main-content">
 
         <div class="topbar">
@@ -233,7 +234,7 @@ unset($_SESSION['flash']);
         </div>
 
 
-        <!-- NOTIFICATION -->
+        
         <?php if ($flash !== "") { ?>
 
             <div class="alert-message" role="status">
@@ -243,8 +244,8 @@ unset($_SESSION['flash']);
         <?php } ?>
 
 
-        <!-- STATISTICS -->
-        <div class="stats-container">
+        
+        <div class="stats-container worker-stats">
 
             <div class="stat-card">
                 <p>Total Applicants</p>
@@ -269,7 +270,7 @@ unset($_SESSION['flash']);
         </div>
 
 
-        <!-- APPLICANT RECORDS -->
+        
         <section class="panel application-panel">
 
             <div class="panel-header">
@@ -279,7 +280,7 @@ unset($_SESSION['flash']);
             </div>
 
 
-            <!-- SEARCH -->
+            
             <form method="GET" class="search-form">
 
                 <input
@@ -433,7 +434,7 @@ unset($_SESSION['flash']);
 
                                 <tr>
 
-                                    <!-- APPLICANT NAME -->
+                                    
                                     <td data-label="Applicant">
 
                                         <strong>
@@ -454,6 +455,7 @@ unset($_SESSION['flash']);
                                                 <small>Resident profile not linked</small>
                                             <?php } ?>
                                         </strong>
+                                        <small>Ref: <?php echo e($applicant['reference_no'] ?? ('#' . $applicant['applicant_id'])); ?></small>
 
                                     </td>
 
@@ -467,7 +469,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- EMAIL -->
+                                    
                                     <td data-label="Email">
 
                                         <?php echo e($applicant['email']); ?>
@@ -487,7 +489,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- PROGRAM -->
+                                    
                                     <td data-label="Program">
 
                                         <span class="benefit-badge">
@@ -499,7 +501,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- STATUS -->
+                                    
                                     <td data-label="Status">
 
                                         <span class="status-badge status-<?php echo e($statusClass); ?>">
@@ -511,7 +513,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- SUBMITTED DOCUMENTS -->
+                                    
                                     <td data-label="Submitted Documents">
 
                                         <?php if (!empty($documents)) { ?>
@@ -528,7 +530,7 @@ unset($_SESSION['flash']);
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
                                                             >
-                                                                <?php echo e($document['filename']); ?>
+                                                                <?php echo e($document['requirement_label'] ?? 'Supporting Document'); ?> — <?php echo e($document['filename']); ?>
                                                             </a>
                                                         </li>
                                                     <?php } ?>
@@ -545,7 +547,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- PREVIOUS REQUESTS -->
+                                    
                                     <td data-label="Previous Requests">
 
                                         <?php if (!empty($previousRequests)) { ?>
@@ -580,7 +582,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- OTHER ACTIVE AID -->
+                                    
                                     <td data-label="Other Pending / Approved Aid">
 
                                         <?php if ((int)$applicant['other_active_aid_count'] > 0) { ?>
@@ -599,7 +601,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- TOTAL RELEASED -->
+                                    
                                     <td class="amount-cell" data-label="Total Released">
 
                                         ₱<?php echo number_format(
@@ -610,7 +612,7 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- UPDATE STATUS -->
+                                    
                                     <td data-label="Update Status">
 
                                         <form method="POST" class="action-form">
@@ -671,11 +673,12 @@ unset($_SESSION['flash']);
                                             </button>
 
                                         </form>
+                                        <a class="small-action-btn" href="assess_application.php?id=<?php echo (int)$applicant['applicant_id']; ?>">Assess / Verify</a>
 
                                     </td>
 
 
-                                    <!-- ADD / EDIT RELEASE -->
+                                    
                                     <td class="release-details" data-label="Record Assistance">
 
                                         <?php if ($applicant['status'] === "Approved") { ?>
@@ -705,7 +708,7 @@ unset($_SESSION['flash']);
                                                     class="release-form"
                                                 >
 
-                                                    <!-- ACTION -->
+                                                    
                                                     <input
                                                         type="hidden"
                                                         name="action"
@@ -713,7 +716,7 @@ unset($_SESSION['flash']);
                                                     >
 
 
-                                                    <!-- APPLICANT ID -->
+                                                    
                                                     <input
                                                         type="hidden"
                                                         name="applicant_id"
@@ -721,7 +724,7 @@ unset($_SESSION['flash']);
                                                     >
 
 
-                                                    <!-- RELEASE ID FOR UPDATING -->
+                                                    
                                                     <?php if ($hasRelease) { ?>
 
                                                         <input
@@ -733,14 +736,14 @@ unset($_SESSION['flash']);
                                                     <?php } ?>
 
 
-                                                    <!-- SEARCH VALUE -->
+                                                    
                                                     <input
                                                         type="hidden"
                                                         name="q"
                                                         value="<?php echo e($search); ?>"
                                                     >
 
-                                                    <!-- AMOUNT -->
+                                                    
                                                     <label>Amount (₱)</label>
 
                                                     <input
@@ -760,7 +763,7 @@ unset($_SESSION['flash']);
                                                     >
 
 
-                                                    <!-- RELEASE DATE -->
+                                                    
                                                     <label>Release Date</label>
 
                                                     <input
@@ -772,7 +775,7 @@ unset($_SESSION['flash']);
                                                     >
 
 
-                                                    <!-- REMARKS -->
+                                                    
                                                     <label>Remarks</label>
 
                                                     <textarea
@@ -788,7 +791,7 @@ unset($_SESSION['flash']);
                                                     ?></textarea>
 
 
-                                                    <!-- SUBMIT BUTTON -->
+                                                    
                                                     <button
                                                         type="submit"
                                                         class="release-submit"
@@ -841,7 +844,7 @@ unset($_SESSION['flash']);
         </section>
 
 
-        <!-- RECENT ASSISTANCE RELEASES -->
+        
         <section class="panel release-history-panel">
 
             <div class="panel-header">
@@ -955,7 +958,7 @@ unset($_SESSION['flash']);
         </section>
 
 
-        <!-- FOOTER -->
+        
         <div class="footer">
 
             Financial Aid System | Worker Management

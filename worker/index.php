@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . "/auth.php";
 
 if (
     !isset($_SESSION['user_id']) ||
@@ -49,7 +50,7 @@ $recentApplicants = array_slice($rows, 0, 4);
                 </a>
             </div>
 
-            <div class="stats-container">
+            <div class="stats-container worker-stats">
                 <div class="stat-card">
                     <p>Total Applicants</p>
                     <h1><?= htmlspecialchars((string)$totalApplicants['total']) ?></h1>

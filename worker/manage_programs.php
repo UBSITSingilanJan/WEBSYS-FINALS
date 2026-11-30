@@ -1,6 +1,7 @@
 
 <?php
 session_start();
+require_once __DIR__ . '/auth.php';
 
 if (
     !isset($_SESSION['user_id']) ||
@@ -21,6 +22,19 @@ function e($value) {
     );
 }
 
+function normalize_requirements($values) {
+    if (!is_array($values)) {
+        $values = [$values];
+    }
+    $requirements = [];
+    foreach ($values as $value) {
+        if (is_string($value) && trim($value) !== '') {
+            $requirements[] = trim($value);
+        }
+    }
+    return implode("\n", $requirements);
+}
+
 function redirect_programs() {
     $search = trim($_POST['q'] ?? $_GET['q'] ?? "");
 
@@ -32,24 +46,25 @@ function redirect_programs() {
     exit();
 }
 
-// HANDLE FORM SUBMISSIONS
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = $_POST['action'] ?? "";
 
-    // ADD PROGRAM
+    
     if ($action === "add_program") {
 
         $name = trim($_POST['program_name'] ?? "");
-        $description = trim($_POST['description'] ?? "");
+        $programDescription = trim($_POST['program_description'] ?? "");
+        $description = normalize_requirements($_POST['requirements'] ?? []);
 
-        if ($name === "" || $description === "") {
+        if ($name === "" || $programDescription === "" || $description === "") {
 
-            $_SESSION['flash'] = "Please complete all required fields.";
+            $_SESSION['flash'] = "Please enter a program name, description, and at least one requirement.";
 
         } else {
 
-            // Check if program already exists
+            
             $check = $pdo->prepare("
                 SELECT program_id
                 FROM assistance_program
@@ -67,14 +82,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
 
                 $sql = "INSERT INTO assistance_program
-                        (program_name, description, status, created_by)
+                        (program_name, program_description, description, status, created_by)
                         VALUES
-                        (:name, :description, 'Active', :created_by)";
+                        (:name, :program_description, :description, 'Active', :created_by)";
 
                 $stmt = $pdo->prepare($sql);
 
                 $stmt->execute([
                     ":name" => $name,
+                    ":program_description" => $programDescription,
                     ":description" => $description,
                     ":created_by" => $_SESSION['user_id']
                 ]);
@@ -86,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect_programs();
     }
 
-    // EDIT PROGRAM
+    
     if ($action === "edit_program") {
 
         $program_id = filter_var(
@@ -95,11 +111,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         $name = trim($_POST['program_name'] ?? "");
-        $description = trim($_POST['description'] ?? "");
+        $programDescription = trim($_POST['program_description'] ?? "");
+        $description = normalize_requirements($_POST['requirements'] ?? []);
 
-        if (!$program_id || $name === "" || $description === "") {
+        if (!$program_id || $name === "" || $programDescription === "" || $description === "") {
 
-            $_SESSION['flash'] = "Invalid program information.";
+            $_SESSION['flash'] = "Enter a program name, description, and at least one requirement.";
 
         } else {
 
@@ -123,6 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $sql = "UPDATE assistance_program
                         SET program_name = :name,
+                            program_description = :program_description,
                             description = :description
                         WHERE program_id = :program_id";
 
@@ -130,6 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $stmt->execute([
                     ":name" => $name,
+                    ":program_description" => $programDescription,
                     ":description" => $description,
                     ":program_id" => $program_id
                 ]);
@@ -141,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect_programs();
     }
 
-    // ACTIVATE / DEACTIVATE PROGRAM
+    
     if ($action === "change_status") {
 
         $program_id = filter_var(
@@ -181,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect_programs();
 }
 
-// FETCH PROGRAMS
+
 $search = trim($_GET['q'] ?? "");
 
 $sql = "SELECT *
@@ -194,6 +213,7 @@ if ($search !== "") {
     $sql .= " WHERE (
                 program_name LIKE :search1
                 OR description LIKE :search2
+                OR program_description LIKE :search3
               )";
 
     $keyword = "%" . $search . "%";
@@ -252,7 +272,7 @@ unset($_SESSION['flash']);
         </div>
 
 
-        <!-- FLASH MESSAGE -->
+        
         <?php if ($flash !== "") { ?>
 
             <div class="alert-message">
@@ -262,7 +282,7 @@ unset($_SESSION['flash']);
         <?php } ?>
 
 
-        <!-- PROGRAM MANAGEMENT -->
+        
         <section class="panel programs-panel">
 
             <div class="programs-header">
@@ -280,7 +300,7 @@ unset($_SESSION['flash']);
             </div>
 
 
-            <!-- ADD PROGRAM FORM -->
+            
             <form
                 method="POST"
                 class="program-form"
@@ -312,17 +332,19 @@ unset($_SESSION['flash']);
 
 
                 <div class="form-group">
+                    <label>Program Description</label>
+                    <textarea name="program_description" class="form-control" rows="3" maxlength="2000" placeholder="Describe the purpose and details of this program" required></textarea>
+                </div>
 
-                    <label>Description</label>
-
-                    <textarea
-                        name="description"
-                        class="form-control"
-                        rows="4"
-                        placeholder="Enter program description..."
-                        required
-                    ></textarea>
-
+                <div class="form-group requirement-editor">
+                    <label>Requirements</label>
+                    <div class="requirement-list" data-requirement-list>
+                        <div class="requirement-row">
+                            <input type="text" name="requirements[]" class="form-control" placeholder="Enter requirement" maxlength="150" required>
+                            <button type="button" class="remove-requirement" aria-label="Remove requirement" title="Remove requirement">−</button>
+                        </div>
+                    </div>
+                    <button type="button" class="add-requirement" data-add-requirement>Add 1 value(s)</button>
                 </div>
 
 
@@ -336,7 +358,7 @@ unset($_SESSION['flash']);
             </form>
 
 
-            <!-- SEARCH -->
+            
             <form method="GET" class="program-search">
 
                 <input
@@ -365,7 +387,7 @@ unset($_SESSION['flash']);
             </form>
 
 
-            <!-- PROGRAM TABLE -->
+            
             <div class="table-wrapper">
 
                 <table class="program-table">
@@ -375,6 +397,7 @@ unset($_SESSION['flash']);
                         <tr>
                             <th>Program Name</th>
                             <th>Description</th>
+                            <th>Requirements</th>
                             <th>Status</th>
                             <th>Actions</th>
                         </tr>
@@ -396,7 +419,7 @@ unset($_SESSION['flash']);
 
                                 <tr>
 
-                                    <!-- PROGRAM NAME -->
+                                    
                                     <td>
 
                                         <strong>
@@ -406,17 +429,18 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- DESCRIPTION -->
+                                    
                                     <td>
-
+                                        <div class="program-description"><?php echo e($program['program_description'] ?? ''); ?></div>
+                                    </td>
+                                    <td>
                                         <div class="program-description">
-                                            <?php echo e($program['description']); ?>
+                                            <?php foreach (preg_split('/\r\n|\r|\n/', (string)$program['description']) as $requirement) { if (trim($requirement) !== "") { echo '<div>• ' . e(trim($requirement)) . '</div>'; } } ?>
                                         </div>
-
                                     </td>
 
 
-                                    <!-- STATUS -->
+                                    
                                     <td>
 
                                         <span class="program-status status-<?php echo e($statusClass); ?>">
@@ -426,10 +450,10 @@ unset($_SESSION['flash']);
                                     </td>
 
 
-                                    <!-- ACTIONS -->
+                                    
                                     <td class="program-actions">
 
-                                        <!-- EDIT -->
+                                        
                                         <details class="edit-program">
 
                                             <summary class="edit-btn">
@@ -463,13 +487,28 @@ unset($_SESSION['flash']);
                                                     required
                                                 >
 
-                                                <label>Description</label>
+                                                <label>Program Description</label>
+                                                <textarea name="program_description" rows="3" maxlength="2000" required><?php echo e($program['program_description'] ?? ''); ?></textarea>
 
-                                                <textarea
-                                                    name="description"
-                                                    rows="4"
-                                                    required
-                                                ><?php echo e($program['description']); ?></textarea>
+                                                <label>Requirements</label>
+                                                <div class="requirement-list" data-requirement-list>
+                                                    <?php
+                                                        $existingRequirements = array_values(array_filter(array_map('trim', preg_split('/\\r\\n|\\r|\\n/', (string)$program['description']))));
+                                                        foreach ($existingRequirements as $existingRequirement) {
+                                                    ?>
+                                                        <div class="requirement-row">
+                                                            <input type="text" name="requirements[]" value="<?php echo e($existingRequirement); ?>" maxlength="150" required>
+                                                            <button type="button" class="remove-requirement" aria-label="Remove requirement" title="Remove requirement">−</button>
+                                                        </div>
+                                                    <?php } ?>
+                                                    <?php if (!$existingRequirements) { ?>
+                                                        <div class="requirement-row">
+                                                            <input type="text" name="requirements[]" placeholder="Enter requirement" maxlength="150" required>
+                                                            <button type="button" class="remove-requirement" aria-label="Remove requirement" title="Remove requirement">−</button>
+                                                        </div>
+                                                    <?php } ?>
+                                                </div>
+                                                <button type="button" class="add-requirement" data-add-requirement>Add 1 value(s)</button>
 
                                                 <button
                                                     type="submit"
@@ -483,7 +522,7 @@ unset($_SESSION['flash']);
                                         </details>
 
 
-                                        <!-- ACTIVATE / DEACTIVATE -->
+                                        
                                         <form
                                             method="POST"
                                             class="status-form"
@@ -546,7 +585,7 @@ unset($_SESSION['flash']);
 
                             <tr>
 
-                                <td colspan="4" class="empty-message">
+                                <td colspan="5" class="empty-message">
                                     No assistance programs found.
                                 </td>
 
@@ -587,6 +626,50 @@ function toggleAddForm() {
 
 }
 
+</script>
+
+<script>
+document.querySelectorAll('[data-requirement-list]').forEach((list) => {
+    const form = list.closest('form');
+    const addButton = form?.querySelector('[data-add-requirement]');
+
+    function updateRows() {
+        const rows = list.querySelectorAll('.requirement-row');
+        rows.forEach((row) => {
+            row.querySelector('.remove-requirement').disabled = rows.length === 1;
+        });
+    }
+
+    addButton?.addEventListener('click', () => {
+        const row = document.createElement('div');
+        row.className = 'requirement-row';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.name = 'requirements[]';
+        input.maxLength = 150;
+        input.placeholder = 'Enter requirement';
+        input.required = true;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove-requirement';
+        remove.setAttribute('aria-label', 'Remove requirement');
+        remove.title = 'Remove requirement';
+        remove.textContent = '−';
+        row.append(input, remove);
+        list.appendChild(row);
+        updateRows();
+        input.focus();
+    });
+
+    list.addEventListener('click', (event) => {
+        const remove = event.target.closest('.remove-requirement');
+        if (!remove || list.querySelectorAll('.requirement-row').length <= 1) return;
+        remove.closest('.requirement-row').remove();
+        updateRows();
+    });
+
+    updateRows();
+});
 </script>
 
 </body>

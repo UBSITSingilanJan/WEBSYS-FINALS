@@ -1,11 +1,16 @@
 <?php
+require_once __DIR__ . '/auth.php';
 $activePage = $activePage ?? '';
 $navigation = [
     'dashboard' => ['index.php', 'Dashboard'],
     'residents' => ['resident_management.php', 'Manage Residents'],
     'applications' => ['manage_applications.php', 'Manage Applications'],
     'programs' => ['manage_programs.php', 'Manage Programs'],
+    'beneficiaries' => ['beneficiaries.php', 'Beneficiaries'],
+    'households' => ['households.php', 'Household Registry'],
+    'budget' => ['budget.php', 'Budget Monitoring'],
     'distributions' => ['distributions.php', 'Distributions'],
+    'reports' => ['reports.php', 'Reports'],
     'logout' => ['logout.php', 'Logout'],
 ];
 ?>

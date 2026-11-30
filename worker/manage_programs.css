@@ -1,7 +1,4 @@
-/* ============================================================
-   manage_programs.css  -  Manage Programs page only.
-   Connected to the shared theme (../theme.css).
-   ============================================================ */
+
 @import url("../theme.css");
 
 .programs-panel { padding: 22px 24px; }
@@ -45,7 +42,7 @@
 
 .program-search .search-input { width: min(100%, 520px); }
 
-.program-table { width: 100%; border-collapse: collapse; min-width: 700px; }
+.program-table { border-collapse: collapse; }
 .program-table th, .program-table td {
     padding: 14px 12px;
     text-align: left;
@@ -56,7 +53,7 @@
 .program-table th { color: var(--muted); font-weight: 700; font-size: 12.5px; text-transform: uppercase; background: var(--surface-alt); }
 .program-table tbody tr:hover { background: var(--surface-alt); }
 
-.program-description { color: var(--muted); max-width: 350px; line-height: 1.5; overflow-wrap: anywhere; }
+.program-description { color: var(--muted); max-width: 350px; white-space: normal; line-height: 1.5; overflow-wrap: anywhere; }
 
 .program-actions { min-width: 190px; white-space: nowrap; }
 .edit-program { display: inline-block; vertical-align: top; }
@@ -78,7 +75,7 @@
 .activate-btn { background: var(--success-bg); color: var(--success); }
 .deactivate-btn:hover, .activate-btn:hover { filter: brightness(0.95); }
 
-/* the edit box opens inline (no clipping inside the scrolling table) */
+
 .edit-form {
     position: static;
     width: min(300px, 80vw);
@@ -103,16 +100,8 @@
 
 .program-count { margin-top: 15px; color: var(--muted); font-size: 12px; }
 
-/* programs table -> stacked cards on small screens (no sideways scrolling) */
+
 @media (max-width: 700px) {
-    .program-table, .program-table tbody { display: block; width: 100%; min-width: 0; }
-    .program-table thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
-    .program-table tbody tr { display: block; margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-    .program-table tbody tr:hover { background: var(--surface); }
-    .program-table td { display: block; padding: 4px 0; border-bottom: 0; }
-    .program-table td:first-child { font-size: 16px; }
-    .program-description { max-width: none; }
-    .program-table td.program-actions { min-width: 0; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); white-space: normal; }
     .program-actions .edit-program, .program-actions .status-form { display: inline-block; margin: 0 6px 6px 0; }
     .edit-form { width: 100%; max-width: 320px; }
 }
@@ -124,3 +113,45 @@
     .program-search .search-input { width: 100%; }
     .program-actions { min-width: 180px; }
 }
+
+.requirement-list { display: flex; flex-direction: column; gap: 8px; }
+.requirement-row { display: flex; align-items: center; gap: 8px; }
+.requirement-row input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 14px;
+}
+.requirement-row input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-ring);
+}
+.remove-requirement {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border: 0;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+.remove-requirement:disabled { opacity: .35; cursor: not-allowed; }
+.add-requirement {
+    margin-top: 8px;
+    padding: 7px 14px;
+    border: 1px solid var(--input-border);
+    border-radius: 18px;
+    background: var(--surface-alt);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+}
+.add-requirement:hover { border-color: var(--primary); color: var(--primary); }

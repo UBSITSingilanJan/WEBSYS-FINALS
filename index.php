@@ -1,3 +1,8 @@
+<?php
+session_start();
+$passwordChangedNotice = $_SESSION['password_changed_notice'] ?? '';
+unset($_SESSION['password_changed_notice']);
+?>
 <!DOCTYPE html>
 <html>
 <head>
@@ -90,6 +95,12 @@
 </head>
 <body>
 
+	<?php if ($passwordChangedNotice !== ''): ?>
+		<div class="alert alert-success" role="alert" style="position:fixed; top:16px; left:50%; transform:translateX(-50%); z-index:1050; width:min(92%, 520px); text-align:center;">
+			<?= htmlspecialchars($passwordChangedNotice, ENT_QUOTES, 'UTF-8') ?>
+		</div>
+	<?php endif; ?>
+
 	<div class="container">
 		<div class="card login-card p-4">
 			
@@ -110,10 +121,6 @@
 				</div>
 				
 				<button name="login_btn" class="btn btn-custom w-100 mb-3">Login to Portal</button>
-				
-				<div class="text-center">
-					<a href="register.php" class="text-decoration-none" style="color: #0b3d6b;">Create an account</a>
-				</div>
 			</form>
 
 		</div>

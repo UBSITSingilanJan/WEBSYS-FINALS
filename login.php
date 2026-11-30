@@ -13,7 +13,7 @@
 			? $_POST['password']
 			: '';
 
-		if($email === "admin@gmail.com" && hash_equals("admin123", $password)){
+		if($email === "admin@gmail.com" && password_verify($password, '$2y$12$sYR7I0Xgxb2zBlDAE74.XenPIqlObnJUhisbD8J5V.P/AzRGbDd1W')){
 			session_regenerate_id(true);
 			$_SESSION["role"]  = "admin";
 			$_SESSION["ROLE"]  = "admin";
@@ -33,6 +33,12 @@
 			$_SESSION["FNAME"]     = $row['firstname'];
 			$_SESSION["LNAME"]     = $row['lastname'];
 			$_SESSION["role"]      = $row['role'] ?? 'resident';
+			$_SESSION['must_change_password'] = !empty($row['must_change_password']);
+
+			if ($_SESSION['must_change_password']) {
+				header("Location: resident/change_password.php");
+				exit();
+			}
 
 			header("Location: resident/index.php");
 			exit();

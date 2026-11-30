@@ -1,4 +1,3 @@
--- Run once on an existing installation after the resident/application relationship migration.
 ALTER TABLE `resident_information`
   ADD COLUMN `nickname` varchar(100) DEFAULT NULL,
   ADD COLUMN `birthdate` date DEFAULT NULL,

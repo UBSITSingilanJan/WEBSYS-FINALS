@@ -1,4 +1,3 @@
--- Run once on an existing installation. Back up the database first.
 START TRANSACTION;
 
 ALTER TABLE `resident_information`

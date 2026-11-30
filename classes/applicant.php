@@ -75,15 +75,19 @@
                     ":status" => "Pending",
                 ]);
 
-                $applicantId = $this->pdo->lastInsertId();
+                $applicantId = (int)$this->pdo->lastInsertId();
+                $referenceNo = 'FA-' . date('Y') . '-' . str_pad((string)$applicantId, 6, '0', STR_PAD_LEFT);
+                $referenceUpdate = $this->pdo->prepare("UPDATE application SET reference_no = :reference_no WHERE applicant_id = :applicant_id");
+                $referenceUpdate->execute([':reference_no' => $referenceNo, ':applicant_id' => $applicantId]);
                 $documentInsert = $this->pdo->prepare(
                     "INSERT INTO application_document
-                     (applicant_id, original_name, mime_type, file_data)
-                     VALUES (:applicant_id, :original_name, :mime_type, :file_data)"
+                     (applicant_id, requirement_label, original_name, mime_type, file_data)
+                     VALUES (:applicant_id, :requirement_label, :original_name, :mime_type, :file_data)"
                 );
 
                 foreach ($documents as $document) {
                     $documentInsert->bindValue(':applicant_id', $applicantId, PDO::PARAM_INT);
+                    $documentInsert->bindValue(':requirement_label', $document['requirement_label'] ?? 'Supporting Document');
                     $documentInsert->bindValue(':original_name', $document['original_name']);
                     $documentInsert->bindValue(':mime_type', $document['mime_type']);
                     $documentInsert->bindValue(':file_data', $document['file_data'], PDO::PARAM_LOB);

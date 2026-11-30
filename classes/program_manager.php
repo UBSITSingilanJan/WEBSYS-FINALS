@@ -10,32 +10,34 @@ class ProgramManager
         $this->pdo = $pdo;
     }
 
-    // Add a new assistance program
-    public function add_program($program_name, $description, $created_by)
+    
+    public function add_program($program_name, $description, $created_by, $program_description = '')
     {
         if ($this->program_exists($program_name)) {
             return false;
         }
 
         $sql = "INSERT INTO assistance_program
-                (program_name, description, status, created_by)
+                (program_name, program_description, description, status, created_by)
                 VALUES
-                (:program_name, :description, 'Active', :created_by)";
+                (:program_name, :program_description, :description, 'Active', :created_by)";
 
         $stmt = $this->pdo->prepare($sql);
 
         return $stmt->execute([
             ':program_name' => $program_name,
+            ':program_description' => $program_description,
             ':description' => $description,
             ':created_by' => $created_by
         ]);
     }
 
-    // Update an assistance program
-    public function update_program($program_id, $program_name, $description)
+    
+    public function update_program($program_id, $program_name, $description, $program_description = '')
     {
         $sql = "UPDATE assistance_program
                 SET program_name = :program_name,
+                    program_description = :program_description,
                     description = :description
                 WHERE program_id = :program_id";
 
@@ -43,12 +45,13 @@ class ProgramManager
 
         return $stmt->execute([
             ':program_name' => $program_name,
+            ':program_description' => $program_description,
             ':description' => $description,
             ':program_id' => $program_id
         ]);
     }
 
-    // Activate or deactivate a program
+    
     public function set_program_status($program_id, $status)
     {
         if (!in_array($status, ['Active', 'Inactive'])) {
@@ -67,7 +70,7 @@ class ProgramManager
         ]);
     }
 
-    // Fetch all programs, with optional search
+    
     public function fetch_programs($search = "")
     {
         $sql = "SELECT *
@@ -91,10 +94,22 @@ class ProgramManager
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Fetch active programs for the resident application form
+    
+    public function fetch_requirements_for_program($program_name)
+    {
+        $stmt = $this->pdo->prepare("SELECT description FROM assistance_program WHERE program_name = :name AND status = 'Active' LIMIT 1");
+        $stmt->execute([':name' => $program_name]);
+        $value = $stmt->fetchColumn();
+        if ($value === false) {
+            return [];
+        }
+        $lines = preg_split('/\r\n|\r|\n/', (string)$value);
+        return array_values(array_filter(array_map('trim', $lines), function ($line) { return $line !== ''; }));
+    }
+
     public function fetch_active_programs()
     {
-        $sql = "SELECT program_id, program_name, description
+        $sql = "SELECT program_id, program_name, program_description, description
                 FROM assistance_program
                 WHERE status = 'Active'
                 ORDER BY program_name ASC";
@@ -105,7 +120,7 @@ class ProgramManager
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Check whether a program is active
+    
     public function is_active_program($program_name)
     {
         $sql = "SELECT COUNT(*) AS total
@@ -123,7 +138,7 @@ class ProgramManager
         return $row['total'] > 0;
     }
 
-    // Check whether a program name already exists
+    
     private function program_exists($program_name)
     {
         $sql = "SELECT COUNT(*) AS total
@@ -140,7 +155,7 @@ class ProgramManager
         return $row['total'] > 0;
     }
 
-    // Count programs added by a specific worker
+    
     public function count_programs($created_by)
     {
         $sql = "SELECT

@@ -9,10 +9,10 @@ class ResidentProfile
         $fields = [
             'firstname' => 100, 'middlename' => 100, 'lastname' => 100,
             'suffix' => 20, 'nickname' => 100, 'birthdate' => 10,
-            'move_in_date' => 10,
+            'move_in_date' => 10, 'residency_type' => 30,
             'gender' => 10, 'civilstatus' => 50, 'contact' => 11,
             'housenumber' => 50, 'street' => 100, 'barangay' => 100,
-            'city' => 100, 'province' => 100, 'zipcode' => 20,
+            'city' => 100, 'province' => 100, 'zipcode' => 4,
             'birthplace' => 100, 'occupation' => 100, 'monthly_income' => 20,
             'education' => 100, 'course' => 100, 'talents' => 1000,
             'marketable_skills' => 1000, 'health_condition' => 2000,
@@ -50,7 +50,7 @@ class ResidentProfile
             $data[$field] = json_encode(array_values(array_unique($values)));
         }
 
-        foreach (['firstname', 'lastname', 'contact', 'housenumber', 'barangay', 'city', 'province'] as $required) {
+        foreach (['firstname', 'lastname', 'contact', 'housenumber', 'barangay', 'city', 'province', 'zipcode', 'birthplace'] as $required) {
             if ($data[$required] === '') {
                 return ['data' => $data, 'error' => 'Complete all required resident profile fields.'];
             }
@@ -61,8 +61,8 @@ class ResidentProfile
         if (!in_array($data['civilstatus'], ['Single', 'Married', 'Widowed', 'Annulled'], true)) {
             return ['data' => $data, 'error' => 'Select a valid civil status.'];
         }
-        if (!preg_match('/^[0-9]{7,11}$/', $data['contact'])) {
-            return ['data' => $data, 'error' => 'Enter a contact number using 7 to 11 digits.'];
+        if (!preg_match('/^[0-9]{11}$/', $data['contact'])) {
+            return ['data' => $data, 'error' => 'Enter a contact number using exactly 11 digits.'];
         }
 
         $birthdate = DateTime::createFromFormat('!Y-m-d', $data['birthdate']);
@@ -78,13 +78,23 @@ class ResidentProfile
             return ['data' => $data, 'error' => 'Enter a valid date of birth.'];
         }
 
-        $moveInDate = DateTime::createFromFormat('!Y-m-d', $data['move_in_date']);
-        if (
-            !$moveInDate ||
-            $moveInDate->format('Y-m-d') !== $data['move_in_date'] ||
-            $moveInDate > new DateTime('today')
-        ) {
-            return ['data' => $data, 'error' => 'Enter a valid date moved into the barangay.'];
+        if (!in_array($data['residency_type'], ['Permanent Resident', 'Temporary Resident'], true)) {
+            return ['data' => $data, 'error' => 'Select a valid residency type.'];
+        }
+        if ($data['residency_type'] === 'Temporary Resident') {
+            $moveInDate = DateTime::createFromFormat('!Y-m-d', $data['move_in_date']);
+            if (
+                !$moveInDate ||
+                $moveInDate->format('Y-m-d') !== $data['move_in_date'] ||
+                $moveInDate > new DateTime('today')
+            ) {
+                return ['data' => $data, 'error' => 'Enter a valid date moved into the barangay.'];
+            }
+        } else {
+            $data['move_in_date'] = '';
+        }
+        if (!preg_match('/^[0-9]{4}$/', $data['zipcode'])) {
+            return ['data' => $data, 'error' => 'Enter a valid 4-digit ZIP code.'];
         }
 
         if ($data['monthly_income'] !== '') {

@@ -34,7 +34,7 @@
 				":lastname" => $lastname,
 				":email" => $email,
 				":contact" => $contact,
-				":password" => $password,
+				":password" => password_hash($password, PASSWORD_DEFAULT),
 				":address" => $address,
 				":position" => $position,
 			]);
@@ -89,7 +89,7 @@
 				":lastname" => $lastname,
 				":email" => $email,
 				":contact" => $contact,
-				":password" => $password,
+				":password" => password_get_info($password)['algo'] !== null ? $password : password_hash($password, PASSWORD_DEFAULT),
 				":address" => $address,
 				":position" => $position,
 				":user_id" => $user_id,
@@ -110,7 +110,7 @@
 	        ]);
 	        $row = $prep -> fetch();
 
-	        if($row && $password == $row['password']){
+	        if($row && password_verify($password, $row['password'])){
 	            return $row;
 	        }
 	        return false;

@@ -44,8 +44,12 @@
 			]);
 		}
 
-		public function create_resident(array $resident){
+		public function create_resident(array $resident, ?int $userId = null){
 			$fields = $this->profile_fields();
+			if ($userId !== null) {
+				array_unshift($fields, 'user_id');
+				$resident['user_id'] = $userId;
+			}
 			$columns = implode(', ', array_map(function ($field) {
 				return '`' . $field . '`';
 			}, $fields));
@@ -54,7 +58,11 @@
 			}, $fields));
 			$insert = "INSERT INTO resident_information ($columns) VALUES ($placeholders)";
 			$prep = $this->pdo->prepare($insert);
-			$prep->execute($this->resident_parameters($resident));
+			$parameters = $this->resident_parameters($resident);
+			if ($userId !== null) {
+				$parameters[':user_id'] = $userId;
+			}
+			$prep->execute($parameters);
 			return (int)$this->pdo->lastInsertId();
 		}
 
@@ -80,7 +88,7 @@
 			}));
 			$fields = [
 				'firstname', 'middlename', 'lastname', 'suffix', 'nickname',
-				'birthdate', 'age', 'gender', 'civilstatus', 'contact', 'email',
+				'birthdate', 'residency_type', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
 				'housenumber', 'street', 'barangay', 'city', 'province', 'zipcode',
 				'address', 'birthplace', 'occupation', 'monthly_income', 'education',
 				'course', 'talents', 'marketable_skills', 'health_condition',
@@ -116,7 +124,7 @@
 		private function profile_fields(){
 			return [
 				'firstname', 'middlename', 'lastname', 'suffix', 'nickname',
-				'birthdate', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
+				'birthdate', 'residency_type', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
 				'housenumber', 'street', 'barangay', 'city', 'province', 'zipcode',
 				'address', 'birthplace', 'occupation', 'monthly_income', 'education',
 				'course', 'talents', 'marketable_skills', 'health_condition',

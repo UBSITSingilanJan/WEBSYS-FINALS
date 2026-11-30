@@ -17,8 +17,7 @@
         }
 
         private function passwordMatches($password, $storedPassword){
-            return password_verify($password, $storedPassword)
-                || hash_equals($storedPassword, $password);
+            return password_verify($password, $storedPassword);
         }
 
         public function insert_data(array $resident, $email, $password){
@@ -33,7 +32,7 @@
             }));
             $fields = [
                 'firstname', 'middlename', 'lastname', 'suffix', 'nickname',
-                'birthdate', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
+                'birthdate', 'residency_type', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
                 'housenumber', 'street', 'barangay', 'city', 'province', 'zipcode',
                 'address', 'birthplace', 'occupation', 'monthly_income', 'education',
                 'course', 'talents', 'marketable_skills', 'health_condition',

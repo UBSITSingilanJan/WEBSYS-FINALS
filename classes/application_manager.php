@@ -175,7 +175,7 @@ class ApplicationManager {
             return $applicationCheck;
         }
 
-        // Make sure this release belongs to the selected applicant.
+        
         $check = "SELECT release_id
                   FROM assistance_release
                   WHERE release_id = :release_id
@@ -222,6 +222,9 @@ class ApplicationManager {
 
         $sql = "SELECT
                     a.applicant_id,
+                    a.reference_no,
+                    a.document_verification,
+                    a.assessment_remarks,
                     a.resident_id,
                     a.firstname,
                     a.middlename,
@@ -381,7 +384,7 @@ class ApplicationManager {
         $placeholders = implode(',', array_fill(0, count($applicant_ids), '?'));
         $documentsByApplicant = [];
 
-        $sql = "SELECT document_id, applicant_id, original_name
+        $sql = "SELECT document_id, applicant_id, requirement_label, original_name
                 FROM application_document
                 WHERE applicant_id IN ($placeholders)
                 ORDER BY document_id";
@@ -394,6 +397,7 @@ class ApplicationManager {
                 'document_id' => (int)$document['document_id'],
                 'legacy_index' => null,
                 'filename' => $document['original_name'],
+                'requirement_label' => $document['requirement_label'] ?? 'Supporting Document',
             ];
         }
 
@@ -526,9 +530,9 @@ class ApplicationManager {
         ];
     }
 
-    /*
-     * FETCH RECENT RELEASE HISTORY
-     */
+    
+
+
     public function fetch_recent_releases() {
 
         $sql = "SELECT
@@ -587,9 +591,9 @@ class ApplicationManager {
         return $stmt->fetchColumn();
     }
 
-    /*
-     * COUNT APPLICATIONS
-     */
+    
+
+
     public function count_applications() {
 
         $sql = "SELECT

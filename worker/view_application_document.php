@@ -11,8 +11,8 @@ if (
     exit('Access denied.');
 }
 
-require_once "../dbconn.php";
-require_once "../classes/application_manager.php";
+require_once __DIR__ . '/../dbconn.php';
+require_once __DIR__ . '/../classes/application_manager.php';
 
 $applicantId = filter_input(INPUT_GET, 'applicant_id', FILTER_VALIDATE_INT);
 $documentId = filter_input(INPUT_GET, 'document_id', FILTER_VALIDATE_INT);

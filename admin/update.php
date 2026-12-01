@@ -46,7 +46,7 @@
     	<label for="sidebar-toggle" class="hamburger">☰</label>
 		
 		<aside class="sidebar">
-			<h3>Financial Aid System</h3>
+			<h3>Honeymoon Holyghost Barangay</h3>
 			<a href="index.php">Dashboard</a>
 			<a href="add_worker.php">Add Worker</a>
 			<a href="logout.php">Logout</a>

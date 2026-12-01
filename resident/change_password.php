@@ -29,9 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($update->rowCount() === 1) {
             session_regenerate_id(true);
-            $_SESSION = [];
-            $_SESSION['password_changed_notice'] = 'Password changed successfully. Please log in again.';
-            header("Location: ../index.php");
+            $_SESSION['must_change_password'] = false;
+            $_SESSION['password_changed_notice'] = 'Your password has been changed successfully.';
+            header("Location: index.php");
             exit();
         }
 

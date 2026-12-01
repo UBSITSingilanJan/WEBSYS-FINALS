@@ -39,7 +39,7 @@
 
     <aside class="sidebar">
 
-        <h3>Financial Aid System</h3>
+        <h3>Honeymoon Holyghost Barangay</h3>
 
         <a href="index.php" class="active">Dashboard</a>
         <a href="add_worker.php">Add Worker</a>
@@ -128,12 +128,12 @@
                                     </td>
 
                                     <td>
-                                        <a href="update.php?id=<?php echo urlencode($row['user_id']); ?>"
+                                        <a href="update.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
                                            class="open-record-btn" style="margin-right: 6px;">
                                             Update
                                         </a>
 
-                                        <a href="delete.php?id=<?php echo urlencode($row['user_id']); ?>"
+                                        <a href="delete.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
                                            class="open-record-btn"
                                            onclick="return confirm('Are you sure you want to delete this worker?');"
                                            style="background: #dc2626;">
@@ -174,17 +174,17 @@
 
                             <div class="recent-item">
                                 <strong>
-                                    <?php echo htmlspecialchars($role); ?>
+                                    <?php echo htmlspecialchars($role, ENT_QUOTES, 'UTF-8'); ?>
                                 </strong>
 
                                 <small>
-                                    <?php echo $count; ?> assigned worker(s)
+                                    <?php echo htmlspecialchars((string)$count, ENT_QUOTES, 'UTF-8'); ?> assigned worker(s)
                                 </small>
 
                                 <br>
 
                                 <span class="benefit-badge">
-                                    <?php echo $count; ?> Staff
+                                    <?php echo htmlspecialchars((string)$count, ENT_QUOTES, 'UTF-8'); ?> Staff
                                 </span>
                             </div>
 

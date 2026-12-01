@@ -24,7 +24,6 @@ $rows = $conn->fetch_data();
 $totalApplicants = $conn->count_applicants();
 $totalBenefits = $conn->count_benefits();
 $totalResidents = $residentConn->count_residents();
-$totalReleased = $applicationManager->total_released_amount();
 $recentApplicants = array_slice($rows, 0, 4);
 ?>
 <!DOCTYPE html>
@@ -66,10 +65,6 @@ $recentApplicants = array_slice($rows, 0, 4);
                     <h1><?= htmlspecialchars((string)$totalBenefits['total']) ?></h1>
                 </div>
 
-                <div class="stat-card">
-                    <p>Total Released Amount</p>
-                    <h1>₱<?= number_format((float)$totalReleased, 2) ?></h1>
-                </div>
             </div>
 
             <div class="content-grid">

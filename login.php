@@ -7,22 +7,11 @@
 
 	if (isset($_POST['login_btn'])) {
 		$email = isset($_POST['email']) && is_string($_POST['email'])
-			? strtolower(trim($_POST['email']))
+			? trim($_POST['email'])
 			: '';
 		$password = isset($_POST['password']) && is_string($_POST['password'])
 			? $_POST['password']
 			: '';
-
-		if($email === "admin@gmail.com" && password_verify($password, '$2y$12$sYR7I0Xgxb2zBlDAE74.XenPIqlObnJUhisbD8J5V.P/AzRGbDd1W')){
-			session_regenerate_id(true);
-			$_SESSION["role"]  = "admin";
-			$_SESSION["ROLE"]  = "admin";
-			$_SESSION["FNAME"] = "Admin";
-			$_SESSION["LNAME"] = "Admin";
-
-			header("Location: admin/index.php");
-			exit();
-		}
 
 		$account = new User($pdo);
 		$row = $account -> user_login($email, $password);
@@ -33,6 +22,12 @@
 			$_SESSION["FNAME"]     = $row['firstname'];
 			$_SESSION["LNAME"]     = $row['lastname'];
 			$_SESSION["role"]      = $row['role'] ?? 'resident';
+
+			if ($_SESSION["role"] === 'admin') {
+				header("Location: admin/index.php");
+				exit();
+			}
+
 			$_SESSION['must_change_password'] = !empty($row['must_change_password']);
 
 			if ($_SESSION['must_change_password']) {

@@ -62,7 +62,7 @@ if (is_array($resident)) {
             <section class="panel">
                 <div class="panel-header">
                     <h3>
-                        <?php echo htmlspecialchars($resident_name ?: 'Resident'); ?>
+                        <?php echo htmlspecialchars($resident_name ?: 'Resident', ENT_QUOTES, 'UTF-8'); ?>
                         <span class="badge <?php echo $received ? 'badge-yes' : 'badge-no'; ?>">
                             <?php echo $received ? 'Already received aid' : 'No record yet'; ?>
                         </span>
@@ -72,7 +72,7 @@ if (is_array($resident)) {
                 <div class="table-wrapper">
                     <table class="applicant-table">
                         <tbody>
-                            <tr><th>Resident ID</th><td><?php echo htmlspecialchars((string)($resident['resident_id'] ?? 'N/A')); ?></td></tr>
+                            <tr><th>Resident ID</th><td><?php echo htmlspecialchars((string)($resident['resident_id'] ?? 'N/A'), ENT_QUOTES, 'UTF-8'); ?></td></tr>
                             <tr><th>Age</th><td><?php echo htmlspecialchars((string)($resident['age'] ?? 'N/A')); ?></td></tr>
                             <tr><th>Gender</th><td><?php echo htmlspecialchars((string)($resident['gender'] ?? 'N/A')); ?></td></tr>
                             <tr><th>Contact Number</th><td><?php echo htmlspecialchars((string)($resident['contact'] ?? 'N/A')); ?></td></tr>

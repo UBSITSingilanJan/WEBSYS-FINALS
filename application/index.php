@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/../resident/auth.php';
 
 if (
     !isset($_SESSION['user_id']) ||

@@ -149,8 +149,29 @@
 			return $prep->fetch(PDO::FETCH_ASSOC);
 		}
 
+		public function set_resident_account_status($resident_id, $status){
+			if (!in_array($status, ['Active', 'Inactive'], true)) {
+				return false;
+			}
+
+			$update = $this->pdo->prepare(
+				"UPDATE `user` u
+				INNER JOIN resident_information ri ON ri.user_id = u.user_id
+				SET u.account_status = :account_status
+				WHERE ri.resident_id = :resident_id
+					AND u.role = 'resident'"
+			);
+			$update->execute([
+				':account_status' => $status,
+				':resident_id' => $resident_id,
+			]);
+			return $update->rowCount() > 0;
+		}
+
 		public function search_residents($search = ''){
 			$sql = "SELECT ri.*,
+					u.user_id AS account_user_id,
+					u.account_status,
 					EXISTS (
 						SELECT 1
 						FROM application a
@@ -158,7 +179,8 @@
 							ON release_record.applicant_id = a.applicant_id
 						WHERE a.resident_id = ri.resident_id
 					) AS has_received_aid
-				FROM resident_information ri";
+				FROM resident_information ri
+				LEFT JOIN `user` u ON u.user_id = ri.user_id";
 			$params = [];
 			if (trim($search) !== '') {
 				$sql .= " WHERE CONCAT_WS(' ', ri.firstname, ri.middlename, ri.lastname, ri.suffix) LIKE :name

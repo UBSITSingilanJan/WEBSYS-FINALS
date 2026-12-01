@@ -34,6 +34,36 @@ $residentId = filter_var($_GET['edit'] ?? null, FILTER_VALIDATE_INT);
 $isEditing = $residentId !== false && $residentId !== null && $residentId > 0;
 $resident = $isEditing ? $residentManager->find_resident($residentId) : null;
 
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($_POST['action'] ?? '') === 'set_account_status'
+) {
+    $targetResidentId = filter_var($_POST['resident_id'] ?? null, FILTER_VALIDATE_INT);
+    $accountStatus = $_POST['account_status'] ?? '';
+
+    if (
+        !$targetResidentId ||
+        $targetResidentId <= 0 ||
+        !in_array($accountStatus, ['Active', 'Inactive'], true)
+    ) {
+        $_SESSION['resident_flash'] = 'Invalid resident account status request.';
+    } elseif ($residentManager->set_resident_account_status($targetResidentId, $accountStatus)) {
+        $_SESSION['resident_flash'] = $accountStatus === 'Inactive'
+            ? 'Resident account deactivated. Application and aid history were kept.'
+            : 'Resident account reactivated.';
+    } else {
+        $_SESSION['resident_flash'] = 'No linked resident account was updated.';
+    }
+
+    $redirect = 'resident_management.php';
+    $postedSearch = trim(is_string($_POST['q'] ?? null) ? $_POST['q'] : '');
+    if ($postedSearch !== '') {
+        $redirect .= '?q=' . urlencode($postedSearch);
+    }
+    header('Location: ' . $redirect);
+    exit();
+}
+
 if ($isEditing && !$resident) {
     http_response_code(404);
     exit('Resident record not found.');
@@ -62,6 +92,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
         $error = 'Enter a valid email address.';
     } elseif ($error === '' && !$isEditing && !preg_match('/^[0-9]$/', $accountPassword)) {
         $error = 'The temporary password must be exactly one digit.';
+    }
+
+    if ($error === '' && !$isEditing) {
+        $emailCheck = $pdo->prepare(
+            'SELECT 1 FROM user WHERE LOWER(email) = LOWER(:email) LIMIT 1'
+        );
+        $emailCheck->execute([':email' => $resident['email']]);
+        if ($emailCheck->fetchColumn() !== false) {
+            $error = 'This email address is already registered to an account. Use a different email address.';
+        }
     }
 
     $addressParts = array_filter([
@@ -302,8 +342,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
                     if ($pdo->inTransaction()) {
                         $pdo->rollBack();
                     }
-                    error_log('Unable to save worker-created resident/application: ' . $exception->getMessage());
-                    $error = 'The resident and application could not be saved. No changes were kept; please review the details and try again.';
+                    $isDuplicateEmail = (int)($exception->errorInfo[1] ?? 0) === 1062
+                        && strpos($exception->getMessage(), 'unique_email') !== false;
+                    error_log($isDuplicateEmail
+                        ? 'Worker-created resident account rejected because the email is already registered.'
+                        : 'Unable to save worker-created resident/application: ' . $exception->getMessage());
+                    $error = $isDuplicateEmail
+                        ? 'This email address is already registered to an account. Use a different email address.'
+                        : 'The resident and application could not be saved. No changes were kept; please review the details and try again.';
                 }
             }
         }
@@ -341,6 +387,13 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
         .resident-table th, .resident-table td { padding: 8px; font-size: 12px; }
         .resident-table th { font-size: 11px; }
         .resident-table td:last-child a { display: block; width: 100%; margin: 0 0 5px; padding: 6px; text-align: center; white-space: normal; font-size: 11px; }
+        .account-status { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+        .account-status.active { background: #e2f5e9; color: #17643a; }
+        .account-status.inactive { background: #fde7e7; color: #963232; }
+        .resident-account-form { margin-top: 6px; }
+        .resident-account-form button { width: 100%; padding: 7px; border: 0; border-radius: 5px; color: #fff; cursor: pointer; font: inherit; font-size: 11px; }
+        .resident-account-form .deactivate-account { background: #a53d3d; }
+        .resident-account-form .reactivate-account { background: #17643a; }
         @media (max-width: 600px) { .resident-form { grid-template-columns: 1fr; } .resident-form .full-width { grid-column: auto; } }
     </style>
 </head>
@@ -369,15 +422,16 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
                 <div class="table-wrapper">
                     <table class="applicant-table resident-table">
                         <colgroup>
-                            <col style="width: 11%">
-                            <col style="width: 15%">
-                            <col style="width: 6%">
-                            <col style="width: 13%">
-                            <col style="width: 22%">
+                            <col style="width: 10%">
                             <col style="width: 14%">
+                            <col style="width: 6%">
+                            <col style="width: 12%">
                             <col style="width: 19%">
+                            <col style="width: 12%">
+                            <col style="width: 12%">
+                            <col style="width: 15%">
                         </colgroup>
-                        <thead><tr><th scope="col">Resident ID</th><th scope="col">Name</th><th scope="col">Age</th><th scope="col">Contact</th><th scope="col">Address</th><th scope="col">Aid Status</th><th scope="col">Actions</th></tr></thead>
+                        <thead><tr><th scope="col">Resident ID</th><th scope="col">Name</th><th scope="col">Age</th><th scope="col">Contact</th><th scope="col">Address</th><th scope="col">Aid Status</th><th scope="col">Account</th><th scope="col">Actions</th></tr></thead>
                         <tbody>
                         <?php foreach ($residents as $item): ?>
                             <tr>
@@ -391,13 +445,34 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
                                         <?php echo !empty($item['has_received_aid']) ? 'Received aid' : 'No aid record'; ?>
                                     </span>
                                 </td>
+                                <td data-label="Account">
+                                    <?php if (!empty($item['account_user_id'])): ?>
+                                        <?php $accountStatus = $item['account_status'] ?? 'Active'; ?>
+                                        <span class="account-status <?php echo strtolower($accountStatus) === 'inactive' ? 'inactive' : 'active'; ?>">
+                                            <?php echo $escape($accountStatus); ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="history-empty">No linked account</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td data-label="Actions">
                                     <a class="resident-link" href="resident_management.php?edit=<?php echo urlencode((string)$item['resident_id']); ?>">View / Edit</a>
                                     <a class="open-record-btn" href="resident_record.php?id=<?php echo urlencode((string)$item['resident_id']); ?>">Aid History</a>
+                                    <?php if (!empty($item['account_user_id'])): ?>
+                                        <form method="post" class="resident-account-form" onsubmit="return confirm('Changing account status affects resident sign-in. Their records and aid history will remain.');">
+                                            <input type="hidden" name="action" value="set_account_status">
+                                            <input type="hidden" name="resident_id" value="<?php echo (int)$item['resident_id']; ?>">
+                                            <input type="hidden" name="account_status" value="<?php echo $accountStatus === 'Inactive' ? 'Active' : 'Inactive'; ?>">
+                                            <input type="hidden" name="q" value="<?php echo $escape($search); ?>">
+                                            <button type="submit" class="<?php echo $accountStatus === 'Inactive' ? 'reactivate-account' : 'deactivate-account'; ?>">
+                                                <?php echo $accountStatus === 'Inactive' ? 'Reactivate account' : 'Deactivate account'; ?>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                        <?php if (!$residents): ?><tr><td class="empty-message" colspan="7"><?php echo $search !== '' ? 'No matching residents found.' : 'No resident records yet.'; ?></td></tr><?php endif; ?>
+                        <?php if (!$residents): ?><tr><td class="empty-message" colspan="8"><?php echo $search !== '' ? 'No matching residents found.' : 'No resident records yet.'; ?></td></tr><?php endif; ?>
                         </tbody>
                     </table>
                 </div>

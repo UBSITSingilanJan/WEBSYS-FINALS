@@ -7,13 +7,20 @@
             $this -> pdo = $pdo;
         }
 
-        private function hasColumn($table, $column){
-            try {
-                $check = $this -> pdo -> query("SHOW COLUMNS FROM `" . $table . "` LIKE '" . $column . "'");
-                return $check -> fetch() !== false;
-            } catch (PDOException $e) {
-                return false;
-            }
+        private function hasColumn(string $table, string $column): bool {
+            $check = $this->pdo->prepare(
+                'SELECT 1
+                 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = :table_name
+                   AND COLUMN_NAME = :column_name
+                 LIMIT 1'
+            );
+            $check->execute([
+                ':table_name' => $table,
+                ':column_name' => $column,
+            ]);
+            return $check->fetchColumn() !== false;
         }
 
         private function passwordMatches($password, $storedPassword){
@@ -86,11 +93,14 @@
         }
 
         public function user_login($email, $password) {
-            $email = trim(strtolower($email));
-            $fetch = "SELECT * FROM user WHERE LOWER(email) = :email";
+            $email = trim($email);
+            $fetch = "SELECT * FROM user WHERE LOWER(email) = LOWER(:email)";
 
             if ($this -> hasColumn('user', 'role')) {
-                $fetch .= " AND role = 'resident'";
+                $fetch .= " AND role IN ('resident', 'admin')";
+            }
+            if ($this -> hasColumn('user', 'account_status')) {
+                $fetch .= " AND account_status = 'Active'";
             }
 
             $prep = $this -> pdo ->prepare($fetch);
@@ -106,11 +116,14 @@
         }
 
         public function worker_login($email, $password){
-            $email = trim(strtolower($email));
-            $fetch = "SELECT * FROM user WHERE LOWER(email) = :email";
+            $email = trim($email);
+            $fetch = "SELECT * FROM user WHERE LOWER(email) = LOWER(:email)";
 
             if ($this -> hasColumn('user', 'role')) {
                 $fetch .= " AND role = 'worker'";
+            }
+            if ($this -> hasColumn('user', 'account_status')) {
+                $fetch .= " AND account_status = 'Active'";
             }
 
             $prep = $this -> pdo ->prepare($fetch);

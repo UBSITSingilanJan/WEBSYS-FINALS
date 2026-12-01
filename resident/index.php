@@ -16,6 +16,9 @@ if (!empty($_SESSION['must_change_password'])) {
     exit();
 }
 
+$passwordChangedNotice = $_SESSION['password_changed_notice'] ?? '';
+unset($_SESSION['password_changed_notice']);
+
 $conn = new Applicant($pdo);
 
 $applications = $conn->fetch_resident_applications($_SESSION['user_id']);
@@ -54,7 +57,7 @@ $programSummary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 
     <aside class="sidebar">
 
-        <h3>Financial Aid System</h3>
+        <h3>Honeymoon Holyghost Barangay</h3>
 
         <a href="index.php" class="active">My Dashboard</a>
         <a href="profile.php">My Profile</a>
@@ -69,6 +72,12 @@ $programSummary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
         <div class="topbar">
             <h2>My Aid Application</h2>
         </div>
+
+        <?php if ($passwordChangedNotice !== ''): ?>
+            <div class="alert-message" role="status">
+                <?= htmlspecialchars($passwordChangedNotice, ENT_QUOTES, 'UTF-8') ?>
+            </div>
+        <?php endif; ?>
 
         <div class="stats-container">
             <section class="stat-card">
@@ -141,7 +150,7 @@ $programSummary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 
                             <p>Application Status:</p>
 
-                            <span class="status-badge <?php echo $statusClass; ?>">
+                            <span class="status-badge <?php echo htmlspecialchars($statusClass, ENT_QUOTES, 'UTF-8'); ?>">
                                 <?php
                                 echo htmlspecialchars($application['status']);
                                 ?>

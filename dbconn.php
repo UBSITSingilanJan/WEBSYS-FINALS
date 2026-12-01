@@ -16,6 +16,8 @@
 		$pdo = new PDO($dsn, $user, $pass, $attributes);
 	}
 	catch(PDOException $e){
-		die("Connection Failed" . $e -> getMessage());
+		error_log('Database connection failed: ' . $e->getMessage());
+		http_response_code(500);
+		exit('A database connection error occurred. Please try again later.');
 	}
 ?>

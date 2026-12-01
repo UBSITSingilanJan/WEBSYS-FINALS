@@ -71,7 +71,7 @@
 
     <aside class="sidebar">
 
-        <h3>Financial Aid System</h3>
+        <h3>Honeymoon Holyghost Barangay</h3>
 
         <a href="index.php">My Dashboard</a>
         <a href="profile.php" class="active">My Profile</a>
@@ -106,7 +106,7 @@
                                     name="firstname"
                                     class="form-control"
                                     placeholder="Firstname"
-                                    value="<?= htmlspecialchars($row['firstname'] ?? '') ?>"
+                                    value="<?= htmlspecialchars((string)($row['firstname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                                     required>
                             </div>
 
@@ -117,7 +117,7 @@
                                     name="middlename"
                                     class="form-control"
                                     placeholder="Middlename"
-                                    value="<?= htmlspecialchars($row['middlename'] ?? '') ?>"
+                                    value="<?= htmlspecialchars((string)($row['middlename'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                                     required>
                             </div>
 
@@ -128,7 +128,7 @@
                                     name="lastname"
                                     class="form-control"
                                     placeholder="Lastname"
-                                    value="<?= htmlspecialchars($row['lastname'] ?? '') ?>"
+                                    value="<?= htmlspecialchars((string)($row['lastname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                                     required>
                             </div>
 
@@ -139,7 +139,7 @@
                                     name="suffix"
                                     class="form-control"
                                     placeholder="Suffix"
-                                    value="<?= htmlspecialchars($row['suffix'] ?? '') ?>">
+                                    value="<?= htmlspecialchars((string)($row['suffix'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
                             </div>
 
                             <div class="form-group">
@@ -149,7 +149,7 @@
                                     name="age"
                                     class="form-control"
                                     placeholder="Age"
-                                    value="<?= htmlspecialchars($row['age'] ?? '') ?>"
+                                    value="<?= htmlspecialchars((string)($row['age'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                                     min="1"
                                     required>
                             </div>
@@ -180,7 +180,7 @@
                                     title="Contact number must contain exactly 11 digits."
                                     class="form-control"
                                     placeholder="Contact Number"
-                                    value="<?= htmlspecialchars($row['contact'] ?? '') ?>"
+                                    value="<?= htmlspecialchars((string)($row['contact'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                                     required>
                             </div>
 
@@ -191,19 +191,19 @@
                                     name="email"
                                     class="form-control"
                                     placeholder="Email"
-                                    value="<?= htmlspecialchars($row['email'] ?? '') ?>"
+                                    value="<?= htmlspecialchars((string)($row['email'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
                                     required>
                             </div>
 
                             <div class="form-group resident-profile-address">
                                 <label>Address</label>
                                 <div class="resident-profile-address-grid">
-                                    <input type="text" name="housenumber" class="form-control" placeholder="House Number" value="<?= htmlspecialchars($row['housenumber'] ?? '') ?>" required>
-                                    <input type="text" name="street" class="form-control" placeholder="Street" value="<?= htmlspecialchars($row['street'] ?? '') ?>">
-                                    <input type="text" name="barangay" class="form-control" placeholder="Barangay" value="<?= htmlspecialchars($row['barangay'] ?? '') ?>" required>
-                                    <input type="text" name="city" class="form-control" placeholder="City" value="<?= htmlspecialchars($row['city'] ?? '') ?>" required>
-                                    <input type="text" name="province" class="form-control" placeholder="Province" value="<?= htmlspecialchars($row['province'] ?? '') ?>" required>
-                                    <input type="text" name="zipcode" class="form-control" placeholder="Zip Code" value="<?= htmlspecialchars($row['zipcode'] ?? '') ?>" required>
+                                    <input type="text" name="housenumber" class="form-control" placeholder="House Number" value="<?= htmlspecialchars((string)($row['housenumber'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
+                                    <input type="text" name="street" class="form-control" placeholder="Street" value="<?= htmlspecialchars((string)($row['street'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                                    <input type="text" name="barangay" class="form-control" placeholder="Barangay" value="<?= htmlspecialchars((string)($row['barangay'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
+                                    <input type="text" name="city" class="form-control" placeholder="City" value="<?= htmlspecialchars((string)($row['city'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
+                                    <input type="text" name="province" class="form-control" placeholder="Province" value="<?= htmlspecialchars((string)($row['province'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
+                                    <input type="text" name="zipcode" class="form-control" placeholder="Zip Code" value="<?= htmlspecialchars((string)($row['zipcode'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
                                 </div>
                             </div>
                         </div>

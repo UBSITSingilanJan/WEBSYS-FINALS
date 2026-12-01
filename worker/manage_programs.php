@@ -608,7 +608,7 @@ unset($_SESSION['flash']);
 
 
         <div class="footer">
-            Financial Aid System | Worker Management
+            Honeymoon Holyghost Barangay | Worker Management
         </div>
 
     </main>

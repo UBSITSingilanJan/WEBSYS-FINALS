@@ -38,7 +38,7 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
     <input type="checkbox" id="sidebar-toggle" class="sidebar-toggle">
     <label for="sidebar-toggle" class="hamburger">☰</label>
     <aside class="sidebar">
-        <h3>Financial Aid System</h3>
+        <h3>Honeymoon Holyghost Barangay</h3>
         <a href="index.php">My Dashboard</a>
         <a href="profile.php">My Profile</a>
         <a href="programs.php" class="active">Programs</a>
@@ -66,7 +66,7 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
                     <?php if (isset($appliedLookup[$program['program_name']])): ?>
                         <button class="btn-secondary program-apply" type="button" disabled>Already Applied</button>
                     <?php else: ?>
-                        <a class="btn-primary program-apply" href="../application/index.php?program=<?= urlencode($program['program_name']) ?>">Apply Now</a>
+                        <a class="btn-primary program-apply" href="../application/index.php?program=<?= htmlspecialchars(urlencode($program['program_name']), ENT_QUOTES, 'UTF-8') ?>">Apply Now</a>
                     <?php endif; ?>
                 </section>
             <?php endforeach; ?>

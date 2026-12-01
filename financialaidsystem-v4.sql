@@ -200,7 +200,9 @@ CREATE TABLE `user` (
   `contact` varchar(20) DEFAULT NULL,
   `address` varchar(100) DEFAULT NULL,
   `position` enum('Barangay Captain','Kagawad','Secretary') DEFAULT NULL,
-  `role` enum('resident','worker') NOT NULL DEFAULT 'resident'
+  `role` enum('resident','worker','admin') NOT NULL DEFAULT 'resident',
+  `account_status` enum('Active','Inactive') NOT NULL DEFAULT 'Active',
+  `must_change_password` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

@@ -357,18 +357,17 @@ unset($_SESSION['flash']);
                 <table class="applicant-table management-table">
 
                     <colgroup>
-                        <col style="width: 10%">
-                        <col style="width: 7%">
-                        <col style="width: 10%">
                         <col style="width: 11%">
+                        <col style="width: 9%">
+                        <col style="width: 12%">
+                        <col style="width: 13%">
+                        <col style="width: 8%">
                         <col style="width: 7%">
-                        <col style="width: 6%">
+                        <col style="width: 9%">
+                        <col style="width: 9%">
                         <col style="width: 8%">
-                        <col style="width: 8%">
-                        <col style="width: 9%">
-                        <col style="width: 6%">
-                        <col style="width: 9%">
-                        <col style="width: 9%">
+                        <col style="width: 7%">
+                        <col style="width: 7%">
                     </colgroup>
 
                     <thead>
@@ -384,7 +383,6 @@ unset($_SESSION['flash']);
                             <th scope="col">Submitted Documents</th>
                             <th scope="col">Previous Requests</th>
                             <th scope="col">Other Pending / Approved Aid</th>
-                            <th scope="col">Total Released</th>
                             <th scope="col">Update Status</th>
                             <th scope="col">Record Assistance</th>
 
@@ -602,16 +600,6 @@ unset($_SESSION['flash']);
 
 
                                     
-                                    <td class="amount-cell" data-label="Total Released">
-
-                                        ₱<?php echo number_format(
-                                            (float)$applicant['total_released'],
-                                            2
-                                        ); ?>
-
-                                    </td>
-
-
                                     
                                     <td data-label="Update Status">
 
@@ -827,7 +815,7 @@ unset($_SESSION['flash']);
 
                             <tr>
 
-                                <td colspan="12" class="empty-message">
+                                <td colspan="11" class="empty-message">
                                     No applicants found.
                                 </td>
 
@@ -961,7 +949,7 @@ unset($_SESSION['flash']);
         
         <div class="footer">
 
-            Financial Aid System | Worker Management
+            Honeymoon Holyghost Barangay | Worker Management
 
         </div>
 

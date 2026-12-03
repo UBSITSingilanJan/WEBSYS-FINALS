@@ -121,8 +121,9 @@ if ($resident) {
                             <span>Are you a tenant at this address?</span>
                             <select name="tenancy" required>
                                 <option value="">Select one</option>
-                                <option value="resident">No, I am not a tenant</option>
-                                <option value="tenant">Yes, I am a tenant</option>
+                                <option value="resident">Resident</option>
+                                
+                                <option value="tenant">Tenant</option>
                             </select>
                         </label>
                         <label class="form-field">

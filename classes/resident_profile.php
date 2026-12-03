@@ -4,6 +4,22 @@ class ResidentProfile
     private const BENEFITS = ['LGU', 'DSWD', 'CSWDO', 'CHED', 'NGO', 'Athlete', 'Scholar'];
     private const SENIOR_PROGRAMS = ['LGU', 'DSWD / SOCPEN', 'CSWDO', 'SSS', 'GSIS', 'PAGIBIG', 'Private Agency', 'Insurance'];
 
+    public static function calculate_age($birthdate)
+    {
+        if (!is_string($birthdate)) {
+            return null;
+        }
+
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $birthdate);
+        $today = new DateTimeImmutable('today');
+        if (!$date || $date->format('Y-m-d') !== $birthdate || $date > $today) {
+            return null;
+        }
+
+        $age = (int)$date->diff($today)->y;
+        return $age <= 127 ? $age : null;
+    }
+
     public static function from_post(array $post)
     {
         $fields = [
@@ -65,16 +81,8 @@ class ResidentProfile
             return ['data' => $data, 'error' => 'Enter a contact number using exactly 11 digits.'];
         }
 
-        $birthdate = DateTime::createFromFormat('!Y-m-d', $data['birthdate']);
-        if (
-            !$birthdate ||
-            $birthdate->format('Y-m-d') !== $data['birthdate'] ||
-            $birthdate > new DateTime('today')
-        ) {
-            return ['data' => $data, 'error' => 'Enter a valid date of birth.'];
-        }
-        $data['age'] = (int)$birthdate->diff(new DateTime('today'))->y;
-        if ($data['age'] > 127) {
+        $data['age'] = self::calculate_age($data['birthdate']);
+        if ($data['age'] === null) {
             return ['data' => $data, 'error' => 'Enter a valid date of birth.'];
         }
 

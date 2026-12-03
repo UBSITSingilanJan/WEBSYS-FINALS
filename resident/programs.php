@@ -26,8 +26,8 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
     <title>Programs</title>
     <link rel="stylesheet" href="../theme.css">
     <style>
-        .program-card { background:#fff; border:1px solid #dce2e8; border-radius:10px; padding:22px; margin-bottom:18px; }
-        .program-card h3 { margin:0 0 12px; color:#123f68; }
+        .program-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:22px; margin-bottom:18px; box-shadow:var(--shadow); }
+        .program-card h3 { margin:0 0 12px; color:var(--primary); }
         .program-card ul { margin:10px 0 0; padding-left:22px; }
         .program-card li { margin:6px 0; }
         .program-card .program-apply { display:inline-block; margin-top:14px; }
@@ -35,16 +35,7 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
 </head>
 <body>
 <div class="dashboard">
-    <input type="checkbox" id="sidebar-toggle" class="sidebar-toggle">
-    <label for="sidebar-toggle" class="hamburger">☰</label>
-    <aside class="sidebar">
-        <h3>Honeymoon Holyghost Barangay</h3>
-        <a href="index.php">My Dashboard</a>
-        <a href="profile.php">My Profile</a>
-        <a href="programs.php" class="active">Programs</a>
-        <a href="../application/index.php">Apply Now</a>
-        <a href="logout.php">Logout</a>
-    </aside>
+    <?php $activePage = 'programs'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
         <div class="topbar"><h2>Programs</h2></div>
         <?php if (!$programs): ?>

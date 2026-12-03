@@ -1,6 +1,4 @@
 
-@import url("../theme.css");
-
 .programs-panel { padding: 22px 24px; }
 
 .programs-header {
@@ -137,8 +135,8 @@
     flex: 0 0 28px;
     border: 0;
     border-radius: 50%;
-    background: #fee2e2;
-    color: #b91c1c;
+    background: var(--danger-bg);
+    color: var(--danger);
     font-size: 20px;
     line-height: 1;
     cursor: pointer;

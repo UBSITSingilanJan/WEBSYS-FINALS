@@ -52,20 +52,7 @@ $programSummary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 
 <div class="dashboard">
 
-    <input type="checkbox" id="sidebar-toggle" class="sidebar-toggle">
-    <label for="sidebar-toggle" class="hamburger">☰</label>
-
-    <aside class="sidebar">
-
-        <h3>Honeymoon Holyghost Barangay</h3>
-
-        <a href="index.php" class="active">My Dashboard</a>
-        <a href="profile.php">My Profile</a>
-        <a href="programs.php">Programs</a>
-        <a href="../application/index.php">Apply Now</a>
-        <a href="logout.php">Logout</a>
-
-    </aside>
+    <?php $activePage = 'dashboard'; require __DIR__ . '/sidebar.php'; ?>
 
     <main class="main-content">
 

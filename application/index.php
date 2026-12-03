@@ -51,8 +51,12 @@ $duplicateMessage = '';
 
 
 if (isset($_POST['apply_btn']) && $isAidEligible) {
-    $profileResult = ResidentProfile::from_post($_POST);
-    $profileValues = array_merge($_POST, $profileResult['data']);
+    $profilePost = $_POST;
+    foreach (['birthdate', 'housenumber', 'street', 'barangay', 'city', 'province', 'zipcode'] as $lockedField) {
+        $profilePost[$lockedField] = (string)($row[$lockedField] ?? '');
+    }
+    $profileResult = ResidentProfile::from_post($profilePost);
+    $profileValues = array_merge($profilePost, $profileResult['data']);
     $aidType = is_string($_POST['aid_type'] ?? null) ? trim($_POST['aid_type']) : '';
     $uploadedFiles = [];
     $uploadError = $profileResult['error'];
@@ -187,6 +191,7 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Apply for Financial Aid</title>
+    <link rel="stylesheet" href="../theme.css">
     <link rel="stylesheet" href="application_style.css">
 </head>
 <body class="resident-form-body">
@@ -227,6 +232,7 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
         </section>
 
         <?php $requireAidProfileFields = true; ?>
+        <?php $lockResidentProfileFields = true; ?>
         <?php require "resident_profile_fields.php"; ?>
 
         <section class="application-form-section" aria-labelledby="aid-heading">

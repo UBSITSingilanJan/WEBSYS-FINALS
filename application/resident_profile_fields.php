@@ -15,6 +15,7 @@ $profileSelections = function ($field) use ($profileValues) {
 $profileChecked = function ($field, $value) use ($profileSelections) {
     return in_array($value, $profileSelections($field), true) ? 'checked' : '';
 };
+$lockResidentProfileFields = !empty($lockResidentProfileFields);
 ?>
 <section class="application-form-section" aria-labelledby="personal-heading">
     <h4 id="personal-heading">Personal Information</h4>
@@ -32,10 +33,13 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
             <input class="form-control" type="text" name="suffix" maxlength="20" placeholder="Jr., Sr., III" value="<?= $profileValue('suffix') ?>">
         </label>
         <label>Date of birth *
-            <input class="form-control" type="date" id="resident-birthdate" name="birthdate" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('birthdate') ?>" required>
+            <input class="form-control" type="date" id="resident-birthdate" name="birthdate" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('birthdate') ?>" required <?= $lockResidentProfileFields ? 'disabled' : '' ?>>
+            <?php if ($lockResidentProfileFields): ?>
+                <span class="application-help">Date of birth and age are managed by barangay staff.</span>
+            <?php endif; ?>
         </label>
         <label>Age (calculated)
-            <input class="form-control" type="number" id="resident-age" value="<?= $profileValue('age') ?>" readonly>
+            <input class="form-control" type="number" id="resident-age" value="<?= $profileValue('age') ?>" readonly aria-readonly="true">
         </label>
         <label>Gender *
             <select class="form-control" name="gender" required>
@@ -111,15 +115,18 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
 
 <section class="application-form-section" aria-labelledby="address-heading">
     <h4 id="address-heading">Residential Address</h4>
+    <?php if ($lockResidentProfileFields): ?>
+        <p class="application-help">Address changes must be requested through barangay staff.</p>
+    <?php endif; ?>
     <div class="application-fields-grid">
         <label>House / lot number *
-            <input class="form-control" type="text" name="housenumber" maxlength="50" value="<?= $profileValue('housenumber') ?>" required>
+            <input class="form-control" type="text" name="housenumber" maxlength="50" value="<?= $profileValue('housenumber') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
         <label>Street
-            <input class="form-control" type="text" name="street" maxlength="100" value="<?= $profileValue('street') ?>">
+            <input class="form-control" type="text" name="street" maxlength="100" value="<?= $profileValue('street') ?>" <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
         <label>Barangay *
-            <input class="form-control" type="text" name="barangay" maxlength="100" value="<?= $profileValue('barangay') ?>" required>
+            <input class="form-control" type="text" name="barangay" maxlength="100" value="<?= $profileValue('barangay') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
         <label>Residency type *
             <select class="form-control" name="residency_type" id="residency-type" required>
@@ -136,13 +143,13 @@ $profileChecked = function ($field, $value) use ($profileSelections) {
             <?php endif; ?>
         </label>
         <label>City / municipality *
-            <input class="form-control" type="text" name="city" maxlength="100" value="<?= $profileValue('city') ?>" required>
+            <input class="form-control" type="text" name="city" maxlength="100" value="<?= $profileValue('city') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
         <label>Province *
-            <input class="form-control" type="text" name="province" maxlength="100" value="<?= $profileValue('province') ?>" required>
+            <input class="form-control" type="text" name="province" maxlength="100" value="<?= $profileValue('province') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
         <label>ZIP code *
-            <input class="form-control" type="text" name="zipcode" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" value="<?= $profileValue('zipcode') ?>" required>
+            <input class="form-control" type="text" name="zipcode" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" value="<?= $profileValue('zipcode') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
     </div>
 </section>

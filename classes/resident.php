@@ -6,21 +6,19 @@
 			$this -> pdo = $pdo;
 		}
 
-		public function update_data($resident_id, $firstname, $middlename, $lastname, $suffix, $age, $gender, $contact, $email, $housenumber, $street, $barangay, $city, $province, $zipcode){
+		public function update_data($resident_id, $firstname, $middlename, $lastname, $suffix, $gender, $contact, $email){
 			$optional = function ($value) {
 				return trim((string)$value) !== '' ? $value : null;
 			};
-			$address = implode(', ', array_filter([
-				$housenumber, $street, $barangay, $city, $province
-			], function ($part) {
-				return trim((string)$part) !== '';
-			}));
 			$insert = "UPDATE resident_information
 				SET firstname = :firstname, middlename = :middlename, lastname = :lastname,
-					suffix = :suffix, age = :age, gender = :gender, contact = :contact,
-					email = :email, housenumber = :housenumber, street = :street,
-					barangay = :barangay, city = :city, province = :province,
-					zipcode = :zipcode, address = :address
+					suffix = :suffix,
+					age = CASE
+						WHEN birthdate IS NULL OR birthdate > CURDATE()
+							OR TIMESTAMPDIFF(YEAR, birthdate, CURDATE()) > 127 THEN NULL
+						ELSE TIMESTAMPDIFF(YEAR, birthdate, CURDATE())
+					END,
+					gender = :gender, contact = :contact, email = :email
 				WHERE resident_id = :resident_id";
 
 			$prep = $this -> pdo -> prepare($insert);
@@ -29,17 +27,9 @@
 				":middlename" => $optional($middlename),
 				":lastname" => $lastname,
 				":suffix" => $optional($suffix),
-				":age" => $optional($age),
 				":gender" => $optional($gender),
 				":contact" => $optional($contact),
 				":email" => $optional($email),
-				":housenumber" => $optional($housenumber),
-				":street" => $optional($street),
-				":barangay" => $optional($barangay),
-				":city" => $optional($city),
-				":province" => $optional($province),
-				":zipcode" => $optional($zipcode),
-				":address" => $address !== '' ? $address : null,
 				":resident_id" => $resident_id,
 			]);
 		}
@@ -80,17 +70,10 @@
 		}
 
 		public function update_profile($user_id, array $resident){
-			$address = implode(', ', array_filter([
-				$resident['housenumber'], $resident['street'], $resident['barangay'],
-				$resident['city'], $resident['province']
-			], function ($part) {
-				return trim((string)$part) !== '';
-			}));
 			$fields = [
 				'firstname', 'middlename', 'lastname', 'suffix', 'nickname',
-				'birthdate', 'residency_type', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
-				'housenumber', 'street', 'barangay', 'city', 'province', 'zipcode',
-				'address', 'birthplace', 'occupation', 'monthly_income', 'education',
+				'residency_type', 'move_in_date', 'age', 'gender', 'civilstatus', 'contact', 'email',
+				'birthplace', 'occupation', 'monthly_income', 'education',
 				'course', 'talents', 'marketable_skills', 'health_condition',
 				'transport_mode', 'transport_details', 'soloparent', 'children',
 				'member', 'program', 'dependent', 'relationship', 'benefits',
@@ -101,7 +84,7 @@
 			}, $fields);
 			$params = [];
 			foreach ($fields as $field) {
-				$value = $field === 'address' ? $address : ($resident[$field] ?? '');
+				$value = $resident[$field] ?? '';
 				$params[':' . $field] = trim((string)$value) !== '' ? $value : null;
 			}
 			$params[':user_id'] = $user_id;

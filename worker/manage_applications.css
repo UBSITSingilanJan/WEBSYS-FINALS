@@ -1,6 +1,4 @@
 
-@import url("../theme.css");
-
 .release-history-panel { margin-top: 20px; }
 
 .application-panel .table-wrapper {
@@ -92,18 +90,18 @@
 }
 
 .application-panel .status-pending {
-    background: #fff4d6;
-    color: #7a5200;
+    background: var(--warning-bg);
+    color: var(--warning);
 }
 
 .application-panel .status-approved {
-    background: #def4e6;
-    color: #17643a;
+    background: var(--success-bg);
+    color: var(--success);
 }
 
 .application-panel .status-rejected {
-    background: #fde3e3;
-    color: #963232;
+    background: var(--danger-bg);
+    color: var(--danger);
 }
 
 @media (max-width: 900px) {

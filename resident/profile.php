@@ -14,6 +14,7 @@
 
     require_once "../dbconn.php";
     require_once "../classes/resident.php";
+    require_once "../classes/resident_profile.php";
 
     $conn = new Resident($pdo);
 
@@ -22,6 +23,7 @@
     $row = $conn->show_update_data($user_id);
 
     $resident_id = $row['resident_id'];
+    $calculatedAge = ResidentProfile::calculate_age($row['birthdate'] ?? null);
 
     if(isset($_POST['save_btn'])){
 
@@ -29,23 +31,16 @@
         $middlename = trim($_POST['middlename']);
         $lastname = trim($_POST['lastname']);
         $suffix = trim($_POST['suffix']);
-        $age = $_POST['age'];
         $gender = $_POST['gender'];
         $contact = trim($_POST['contact']);
         $email = trim($_POST['email']);
-        $housenumber = trim($_POST['housenumber'] ?? ($row['housenumber'] ?? ''));
-        $street = trim($_POST['street'] ?? ($row['street'] ?? ''));
-        $barangay = trim($_POST['barangay'] ?? ($row['barangay'] ?? ''));
-        $city = trim($_POST['city'] ?? ($row['city'] ?? ''));
-        $province = trim($_POST['province'] ?? ($row['province'] ?? ''));
-        $zipcode = trim($_POST['zipcode'] ?? ($row['zipcode'] ?? ''));
 
         if (!preg_match('/^[0-9]{11}$/', $contact)) {
             http_response_code(422);
             exit('Contact number must contain exactly 11 digits.');
         }
 
-        $conn->update_data($resident_id, $firstname, $middlename, $lastname, $suffix, $age, $gender, $contact, $email, $housenumber, $street, $barangay, $city, $province, $zipcode);
+        $conn->update_data($resident_id, $firstname, $middlename, $lastname, $suffix, $gender, $contact, $email);
 
         header("Location: profile.php");
         exit();
@@ -66,20 +61,7 @@
 
 <div class="dashboard">
 
-    <input type="checkbox" id="sidebar-toggle" class="sidebar-toggle">
-    <label for="sidebar-toggle" class="hamburger">☰</label>
-
-    <aside class="sidebar">
-
-        <h3>Honeymoon Holyghost Barangay</h3>
-
-        <a href="index.php">My Dashboard</a>
-        <a href="profile.php" class="active">My Profile</a>
-        <a href="programs.php">Programs</a>
-        <a href="../application/index.php">Apply Now</a>
-        <a href="logout.php">Logout</a>
-
-    </aside>
+    <?php $activePage = 'profile'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
         <div class="topbar">
 
@@ -143,15 +125,13 @@
                             </div>
 
                             <div class="form-group">
-                                <label>Age</label>
+                                <label>Age (calculated from date of birth)</label>
                                 <input
-                                    type="number"
-                                    name="age"
+                                    type="text"
                                     class="form-control"
-                                    placeholder="Age"
-                                    value="<?= htmlspecialchars((string)($row['age'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
-                                    min="1"
-                                    required>
+                                    value="<?= htmlspecialchars($calculatedAge === null ? 'Not recorded' : (string)$calculatedAge, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                                    readonly
+                                    aria-readonly="true">
                             </div>
 
                             <div class="form-group">
@@ -197,13 +177,14 @@
 
                             <div class="form-group resident-profile-address">
                                 <label>Address</label>
+                                <p class="page-subtitle">Address changes must be requested through barangay staff.</p>
                                 <div class="resident-profile-address-grid">
-                                    <input type="text" name="housenumber" class="form-control" placeholder="House Number" value="<?= htmlspecialchars((string)($row['housenumber'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
-                                    <input type="text" name="street" class="form-control" placeholder="Street" value="<?= htmlspecialchars((string)($row['street'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-                                    <input type="text" name="barangay" class="form-control" placeholder="Barangay" value="<?= htmlspecialchars((string)($row['barangay'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
-                                    <input type="text" name="city" class="form-control" placeholder="City" value="<?= htmlspecialchars((string)($row['city'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
-                                    <input type="text" name="province" class="form-control" placeholder="Province" value="<?= htmlspecialchars((string)($row['province'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
-                                    <input type="text" name="zipcode" class="form-control" placeholder="Zip Code" value="<?= htmlspecialchars((string)($row['zipcode'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" required>
+                                    <input type="text" class="form-control" placeholder="House Number" value="<?= htmlspecialchars((string)($row['housenumber'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" readonly aria-readonly="true">
+                                    <input type="text" class="form-control" placeholder="Street" value="<?= htmlspecialchars((string)($row['street'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" readonly aria-readonly="true">
+                                    <input type="text" class="form-control" placeholder="Barangay" value="<?= htmlspecialchars((string)($row['barangay'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" readonly aria-readonly="true">
+                                    <input type="text" class="form-control" placeholder="City" value="<?= htmlspecialchars((string)($row['city'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" readonly aria-readonly="true">
+                                    <input type="text" class="form-control" placeholder="Province" value="<?= htmlspecialchars((string)($row['province'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" readonly aria-readonly="true">
+                                    <input type="text" class="form-control" placeholder="Zip Code" value="<?= htmlspecialchars((string)($row['zipcode'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" readonly aria-readonly="true">
                                 </div>
                             </div>
                         </div>

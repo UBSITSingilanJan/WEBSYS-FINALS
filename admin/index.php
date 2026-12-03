@@ -127,16 +127,15 @@
                                         </span>
                                     </td>
 
-                                    <td>
+                                    <td class="record-actions">
                                         <a href="update.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
-                                           class="open-record-btn" style="margin-right: 6px;">
+                                           class="open-record-btn">
                                             Update
                                         </a>
 
                                         <a href="delete.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
-                                           class="open-record-btn"
-                                           onclick="return confirm('Are you sure you want to delete this worker?');"
-                                           style="background: #dc2626;">
+                                           class="open-record-btn btn-danger"
+                                           onclick="return confirm('Are you sure you want to delete this worker?');">
                                             Delete
                                         </a>
                                     </td>

@@ -49,9 +49,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <style>
         .password-card { max-width: 520px; margin: 40px auto; }
         .password-card label { display: block; margin: 14px 0 6px; }
-        .password-card input { width: 100%; padding: 10px; border: 1px solid #bbb; border-radius: 5px; }
-        .password-card button { margin-top: 18px; padding: 10px 16px; border: 0; border-radius: 5px; background: #0b3d6b; color: #fff; cursor: pointer; }
-        .password-error { color: #b42318; }
+        .password-card input { width: 100%; padding: 10px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--input-bg); color: var(--text); }
+        .password-card button { margin-top: 18px; padding: 10px 16px; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--on-primary); cursor: pointer; font-weight: 600; }
+        .password-card button:hover { background: var(--primary-dark); }
+        .password-error { color: var(--danger); }
     </style>
 </head>
 <body>

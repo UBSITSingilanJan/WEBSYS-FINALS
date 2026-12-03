@@ -1,0 +1,122 @@
+
+.release-history-panel { margin-top: 20px; }
+
+.application-panel .table-wrapper {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.application-panel .management-table {
+    min-width: 1380px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.application-panel .management-table th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    line-height: 1.25;
+}
+
+.application-panel .management-table tbody tr:nth-child(even) {
+    background: var(--surface);
+}
+
+.application-panel .management-table tbody tr:hover {
+    background: var(--primary-soft);
+}
+
+.application-panel .management-table tbody td {
+    border-right: 1px solid var(--border);
+}
+
+.application-panel .management-table tbody td:last-child,
+.application-panel .management-table th:last-child {
+    border-right: 0;
+}
+
+.application-panel .management-table td strong {
+    display: block;
+    color: var(--text);
+}
+
+.application-panel .management-table td strong small,
+.application-panel .management-table td > small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.application-panel .management-table details {
+    min-width: 0;
+}
+
+.application-panel .management-table summary {
+    cursor: pointer;
+}
+
+.application-panel .management-table details ul {
+    margin: 7px 0 0;
+    padding-left: 17px;
+}
+
+.application-panel .management-table details li {
+    margin: 5px 0;
+}
+
+.application-panel .management-table .action-form {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.application-panel .management-table .status-select {
+    height: 36px;
+}
+
+.application-panel .management-table .small-action-btn,
+.application-panel .management-table .release-toggle,
+.application-panel .management-table .release-submit {
+    min-height: 36px;
+}
+
+.application-panel .management-table .release-form {
+    min-width: 170px;
+    background: var(--surface-alt);
+}
+
+.application-panel .status-pending {
+    background: var(--warning-bg);
+    color: var(--warning);
+}
+
+.application-panel .status-approved {
+    background: var(--success-bg);
+    color: var(--success);
+}
+
+.application-panel .status-rejected {
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+@media (max-width: 900px) {
+    .application-panel .table-wrapper {
+        margin-inline: -8px;
+        border-radius: 0;
+        border-left: 0;
+        border-right: 0;
+    }
+
+    .application-panel .management-table {
+        min-width: 1280px;
+    }
+}
+
+@media (min-width: 1100px) {
+    .stats-container { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

@@ -6,6 +6,63 @@ function certificate_page_escape($value): string
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function certificate_page_read_upload(string $field, string $label, string &$error): ?array
+{
+    $upload = $_FILES[$field] ?? null;
+    if (
+        !is_array($upload)
+        || !isset($upload['error'], $upload['name'], $upload['tmp_name'])
+        || !is_string($upload['name'])
+        || !is_string($upload['tmp_name'])
+    ) {
+        $error = 'Upload the required document: ' . $label . '.';
+        return null;
+    }
+
+    if ($upload['error'] !== UPLOAD_ERR_OK) {
+        $error = 'Upload the required document: ' . $label . '. Files must be no larger than 5 MB.';
+        return null;
+    }
+
+    $temporaryPath = $upload['tmp_name'];
+    $fileSize = is_uploaded_file($temporaryPath) ? filesize($temporaryPath) : false;
+    if ($fileSize === false || $fileSize <= 0 || $fileSize > 5 * 1024 * 1024) {
+        $error = $label . ' must be a valid file no larger than 5 MB.';
+        return null;
+    }
+
+    $allowedTypes = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'application/pdf' => 'pdf',
+    ];
+    $mimeType = (new finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
+    if (!is_string($mimeType) || !isset($allowedTypes[$mimeType])) {
+        $error = $label . ' must be a JPEG, PNG, WebP, or PDF file.';
+        return null;
+    }
+
+    $fileData = file_get_contents($temporaryPath);
+    if ($fileData === false) {
+        $error = 'The required document could not be read: ' . $label . '.';
+        return null;
+    }
+
+    $originalName = basename(str_replace('\\', '/', $upload['name']));
+    $originalName = substr(trim(preg_replace('/[\x00-\x1F\x7F]/', '', $originalName)), 0, 255);
+    if ($originalName === '') {
+        $originalName = 'document.' . $allowedTypes[$mimeType];
+    }
+
+    return [
+        'document_type' => $label,
+        'original_name' => $originalName,
+        'mime_type' => $mimeType,
+        'file_data' => $fileData,
+    ];
+}
+
 $userId = (int)$_SESSION['user_id'];
 $profileQuery = $pdo->prepare(
     'SELECT resident_id, firstname, middlename, lastname, address
@@ -34,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $certificateType = (string)($_POST['certificate_type'] ?? '');
         $purpose = trim((string)($_POST['purpose'] ?? ''));
         $tenancy = (string)($_POST['tenancy'] ?? '');
+        $documents = [];
 
         if (!in_array($certificateType, ['Barangay Certificate', 'Barangay Clearance'], true)) {
             $error = 'Choose a valid certificate type.';
@@ -42,22 +100,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!in_array($tenancy, ['resident', 'tenant'], true)) {
             $error = 'Choose whether you are a resident or tenant at this address.';
         } else {
-            $insert = $pdo->prepare(
-                'INSERT INTO certificate_request
-                    (resident_id, created_by, certificate_type, purpose, is_tenant)
-                 VALUES
-                    (:resident_id, :created_by, :certificate_type, :purpose, :is_tenant)'
-            );
-            $insert->execute([
-                ':resident_id' => (int)$resident['resident_id'],
-                ':created_by' => $userId,
-                ':certificate_type' => $certificateType,
-                ':purpose' => $purpose,
-                ':is_tenant' => $tenancy === 'tenant' ? 1 : 0,
-            ]);
-            $_SESSION['certificate_flash'] = 'Your request was submitted. Staff will verify your ID and address.';
-            header('Location: certificates.php');
-            exit();
+            $idDocument = certificate_page_read_upload('valid_id', 'a valid ID', $error);
+            if ($idDocument !== null) {
+                $documents[] = $idDocument;
+            }
+            if ($error === '' && $tenancy === 'tenant') {
+                $landlordDocument = certificate_page_read_upload(
+                    'landlord_letter',
+                    'the landlord acknowledgment letter',
+                    $error
+                );
+                if ($landlordDocument !== null) {
+                    $documents[] = $landlordDocument;
+                }
+            }
+
+            if ($error === '') {
+                $pdo->beginTransaction();
+                try {
+                    $insert = $pdo->prepare(
+                        'INSERT INTO certificate_request
+                            (resident_id, created_by, certificate_type, purpose, is_tenant)
+                         VALUES
+                            (:resident_id, :created_by, :certificate_type, :purpose, :is_tenant)'
+                    );
+                    $insert->execute([
+                        ':resident_id' => (int)$resident['resident_id'],
+                        ':created_by' => $userId,
+                        ':certificate_type' => $certificateType,
+                        ':purpose' => $purpose,
+                        ':is_tenant' => $tenancy === 'tenant' ? 1 : 0,
+                    ]);
+                    $requestId = (int)$pdo->lastInsertId();
+                    $documentInsert = $pdo->prepare(
+                        'INSERT INTO certificate_request_document
+                            (request_id, document_type, original_name, mime_type, file_data)
+                         VALUES
+                            (:request_id, :document_type, :original_name, :mime_type, :file_data)'
+                    );
+                    foreach ($documents as $document) {
+                        $documentInsert->bindValue(':request_id', $requestId, PDO::PARAM_INT);
+                        $documentInsert->bindValue(':document_type', $document['document_type']);
+                        $documentInsert->bindValue(':original_name', $document['original_name']);
+                        $documentInsert->bindValue(':mime_type', $document['mime_type']);
+                        $documentInsert->bindValue(':file_data', $document['file_data'], PDO::PARAM_LOB);
+                        $documentInsert->execute();
+                    }
+                    $pdo->commit();
+                } catch (PDOException $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $exception;
+                }
+
+                $_SESSION['certificate_flash'] = 'Your request and required documents were submitted for staff verification.';
+                header('Location: certificates.php');
+                exit();
+            }
         }
     }
 }
@@ -105,33 +205,46 @@ if ($resident) {
         <?php else: ?>
             <section class="panel">
                 <h3>Submit a request</h3>
-                <p>Staff will verify your valid ID and address before approval. Tenants must present a landlord acknowledgment letter.</p>
-                <form method="post">
+                <form method="post" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" value="<?= certificate_page_escape($csrfToken) ?>">
-                    <div class="form-grid">
-                        <label class="form-field">
-                            <span>Document</span>
-                            <select name="certificate_type" required>
-                                <option value="">Select a document</option>
-                                <option value="Barangay Certificate">Barangay Certificate</option>
-                                <option value="Barangay Clearance">Barangay Clearance</option>
-                            </select>
-                        </label>
-                        <label class="form-field">
-                            <span>Are you a tenant at this address?</span>
-                            <select name="tenancy" required>
-                                <option value="">Select one</option>
-                                <option value="resident">Resident</option>
-                                
-                                <option value="tenant">Tenant</option>
-                            </select>
-                        </label>
-                        <label class="form-field">
-                            <span>Purpose</span>
-                            <input type="text" name="purpose" maxlength="255" required>
-                        </label>
+                    <div class="certificate-request-columns">
+                        <div class="certificate-request-column certificate-request-left">
+                            <label class="form-field certificate-request-document">
+                                <span>Document</span>
+                                <select name="certificate_type" required>
+                                    <option value="">Select a document</option>
+                                    <option value="Barangay Certificate" <?= ($_POST['certificate_type'] ?? '') === 'Barangay Certificate' ? 'selected' : '' ?>>Barangay Certificate</option>
+                                    <option value="Barangay Clearance" <?= ($_POST['certificate_type'] ?? '') === 'Barangay Clearance' ? 'selected' : '' ?>>Barangay Clearance</option>
+                                </select>
+                            </label>
+                            <label class="form-field certificate-request-purpose">
+                                <span>Purpose</span>
+                                <input type="text" name="purpose" maxlength="255" value="<?= certificate_page_escape($_POST['purpose'] ?? '') ?>" required>
+                            </label>
+                            <button class="btn-primary certificate-request-submit" type="submit">Submit Request</button>
+                        </div>
+                        <div class="certificate-request-column certificate-request-right">
+                            <div class="form-field certificate-request-tenancy">
+                                <label for="certificateTenancy">Are you a tenant at this address?</label>
+                                <select id="certificateTenancy" name="tenancy" required>
+                                    <option value="">Select one</option>
+                                    <option value="resident" <?= ($_POST['tenancy'] ?? '') === 'resident' ? 'selected' : '' ?>>Resident</option>
+                                    <option value="tenant" <?= ($_POST['tenancy'] ?? '') === 'tenant' ? 'selected' : '' ?>>Tenant</option>
+                                </select>
+                            </div>
+                            <div id="certificateRequirements" class="certificate-requirements" hidden aria-live="polite">
+                                <h4>Required documents</h4>
+                                <label id="validIdField" class="form-field">
+                                    <span>Upload a valid government-issued ID *</span>
+                                    <input id="validIdInput" type="file" name="valid_id" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                                </label>
+                                <label id="landlordLetterField" class="form-field" hidden>
+                                    <span>Upload the landlord's acknowledgment letter *</span>
+                                    <input id="landlordLetterInput" type="file" name="landlord_letter" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled>
+                                </label>
+                            </div>
+                        </div>
                     </div>
-                    <button class="btn-primary" type="submit">Submit Request</button>
                 </form>
             </section>
 
@@ -183,5 +296,33 @@ if ($resident) {
         <?php endif; ?>
     </main>
 </div>
+<script>
+const tenancySelect = document.getElementById('certificateTenancy');
+const requestColumns = document.querySelector('.certificate-request-columns');
+const requirements = document.getElementById('certificateRequirements');
+const validIdField = document.getElementById('validIdField');
+const validIdInput = document.getElementById('validIdInput');
+const landlordLetterField = document.getElementById('landlordLetterField');
+const landlordLetterInput = document.getElementById('landlordLetterInput');
+
+function updateCertificateRequirements() {
+    const tenancy = tenancySelect.value;
+    const isTenant = tenancy === 'tenant';
+    const hasSelection = tenancy === 'resident' || isTenant;
+
+    requirements.hidden = !hasSelection;
+    requestColumns.classList.toggle('has-certificate-requirements', hasSelection);
+    validIdField.hidden = !hasSelection;
+    validIdInput.disabled = !hasSelection;
+    validIdInput.required = hasSelection;
+    landlordLetterField.hidden = !isTenant;
+    landlordLetterInput.disabled = !isTenant;
+    landlordLetterInput.required = isTenant;
+
+}
+
+tenancySelect.addEventListener('change', updateCertificateRequirements);
+updateCertificateRequirements();
+</script>
 </body>
 </html>

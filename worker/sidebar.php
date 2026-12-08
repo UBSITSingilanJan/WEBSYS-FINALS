@@ -8,11 +8,9 @@ $navigation = [
     'programs' => ['manage_programs.php', 'Manage Programs'],
     'beneficiaries' => ['beneficiaries.php', 'Beneficiaries'],
     'households' => ['households.php', 'Household Registry'],
-    'budget' => ['budget.php', 'Budget Monitoring'],
     'distributions' => ['distributions.php', 'Distributions'],
     'reports' => ['reports.php', 'Reports'],
     'certificates' => ['certificates.php', 'Certificate Requests'],
-    'certificate_reports' => ['certificate_reports.php', 'Certificate Reports'],
     'logout' => ['logout.php', 'Logout'],
 ];
 ?>

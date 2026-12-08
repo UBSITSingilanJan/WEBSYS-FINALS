@@ -25,13 +25,6 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Programs</title>
     <link rel="stylesheet" href="../theme.css">
-    <style>
-        .program-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:22px; margin-bottom:18px; box-shadow:var(--shadow); }
-        .program-card h3 { margin:0 0 12px; color:var(--primary); }
-        .program-card ul { margin:10px 0 0; padding-left:22px; }
-        .program-card li { margin:6px 0; }
-        .program-card .program-apply { display:inline-block; margin-top:14px; }
-    </style>
 </head>
 <body>
 <div class="dashboard">

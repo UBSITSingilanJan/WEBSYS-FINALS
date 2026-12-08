@@ -53,9 +53,9 @@
 
 .program-description { color: var(--muted); max-width: 350px; white-space: normal; line-height: 1.5; overflow-wrap: anywhere; }
 
-.program-actions { min-width: 190px; white-space: nowrap; }
-.edit-program { display: inline-block; vertical-align: top; }
-.status-form { display: inline-block; vertical-align: top; margin-left: 5px; }
+.program-actions { min-width: 190px; white-space: normal; }
+.edit-program { display: inline-block; vertical-align: top; margin: 0 6px 8px 0; }
+.status-form { display: inline-block; vertical-align: top; margin: 0 0 8px; }
 
 .edit-btn, .deactivate-btn, .activate-btn {
     display: inline-block;

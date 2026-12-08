@@ -117,7 +117,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $applicant_id,
             $amount,
             $release_date,
-            $remarks
+            $remarks,
+            (int)$_SESSION['user_id']
         );
 
         $_SESSION['flash'] = $result['message'];
@@ -149,7 +150,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $applicant_id,
                 $amount,
                 $release_date,
-                $remarks
+                $remarks,
+                (int)$_SESSION['user_id']
             );
 
             $_SESSION['flash'] = $result['message'];

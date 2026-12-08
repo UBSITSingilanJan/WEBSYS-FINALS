@@ -39,6 +39,35 @@
     --ease: 0.24s ease;
     --font: "Aptos", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
+.main-content .resident-table th,
+.main-content .resident-table td { padding: 8px; font-size: 12px; }
+.main-content .resident-table th { font-size: 11px; }
+.main-content .resident-table td:last-child a {
+    display: block;
+    width: 100%;
+    margin: 0 0 5px;
+    padding: 6px;
+    text-align: center;
+    white-space: normal;
+    font-size: 11px;
+}
+.account-status { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.account-status.active { background: var(--success-bg); color: var(--success); }
+.account-status.inactive { background: var(--danger-bg); color: var(--danger); }
+.resident-account-form { margin-top: 6px; }
+.resident-account-form button {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--on-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 11px;
+}
+.resident-account-form .deactivate-account { background: var(--danger); }
+.resident-account-form .reactivate-account { background: var(--success); }
 
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -55,7 +84,7 @@ body {
 }
 
 img, svg, video { max-width: 100%; }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { max-width: 100%; font: inherit; color: inherit; }
 a { color: var(--primary); }
 
 :where(a, button, input, select, textarea, summary):focus-visible {
@@ -246,6 +275,75 @@ a { color: var(--primary); }
     border-bottom: 1px solid var(--border);
 }
 
+.topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.certificate-review-item {
+    padding: 18px 0;
+    border-top: 1px solid var(--border);
+}
+.certificate-review-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+}
+.certificate-review-heading h4 { margin: 0 0 8px; color: var(--primary); }
+.certificate-review-heading p { margin: 8px 0; }
+.certificate-purpose-more summary {
+    color: var(--primary);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    list-style: none;
+}
+.certificate-purpose-more summary::-webkit-details-marker { display: none; }
+.certificate-purpose-more[open] p { margin-top: 4px; overflow-wrap: anywhere; }
+.certificate-review-actions { display: flex; flex-direction: column; gap: 8px; min-width: 120px; }
+.certificate-review-form {
+    margin-top: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+}
+.certificate-review-form[hidden] { display: none; }
+.certificate-requirements {
+    grid-area: requirements;
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-alt);
+}
+.certificate-requirements h4 { color: var(--primary); }
+.certificate-requirements p { color: var(--muted); }
+.certificate-requirements[hidden],
+.certificate-requirements [hidden] { display: none; }
+.certificate-request-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+}
+.certificate-request-column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+.certificate-request-left { grid-column: 1; }
+.certificate-request-right { grid-column: 2; }
+.certificate-request-submit {
+    align-self: flex-start;
+    margin-top: 0;
+}
+
 .topbar h2 {
     margin: 0;
     color: var(--text);
@@ -315,6 +413,21 @@ a { color: var(--primary); }
 
 .panel h3 { margin: 0 0 16px; color: var(--text); font-size: 17px; font-weight: 700; }
 .panel > h3 { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+
+.distribution-panel > summary {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    text-align: left;
+    list-style: none;
+}
+.distribution-panel > summary::-webkit-details-marker { display: none; }
+.distribution-panel > summary::after { content: "+"; margin-left: 12px; font-size: 18px; }
+.distribution-panel[open] > summary::after { content: "-"; }
+.distribution-panel > p { margin: 16px 0; color: var(--muted); }
+.distribution-panel > form.inline-form,
+.distribution-panel > .table-wrapper { margin-top: 16px; }
+.distribution-panel > .table-wrapper + .table-wrapper { margin-top: 20px; }
 
 .panel-header {
     display: flex;
@@ -468,7 +581,10 @@ a { color: var(--primary); }
     font-weight: 600;
     line-height: 1.3;
     cursor: pointer;
-    white-space: nowrap;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
     transition: background 0.2s;
 }
 
@@ -482,6 +598,17 @@ a { color: var(--primary); }
 .record-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .btn-primary:disabled, button:disabled { opacity: 0.5; cursor: not-allowed; }
+form > button[type="submit"] { margin-top: 12px; }
+.form-grid + button[type="submit"],
+.form-grid + .btn-primary { margin-top: 12px; }
+.search-form > button[type="submit"],
+.resident-search > button[type="submit"],
+.program-search > button[type="submit"],
+.inline-form > button[type="submit"],
+.house-form > button[type="submit"],
+.resident-link-form > button[type="submit"],
+.action-form > button[type="submit"],
+.status-form > button[type="submit"] { margin-top: 0; }
 
 .main-content > p > button {
     min-height: var(--btn);
@@ -624,6 +751,15 @@ input[readonly].form-control, input[readonly] { cursor: default; }
     margin-bottom: 16px;
 }
 
+.inline-form {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.inline-form .form-field { flex: 1 1 190px; }
+.inline-form > button { flex: 0 1 auto; }
+
 .search-input {
     width: 420px;
     max-width: 100%;
@@ -731,17 +867,8 @@ input[readonly].form-control, input[readonly] { cursor: default; }
 .main-content .resident-form > label select:focus,
 .main-content .search-input:focus { background: var(--surface); outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
 
-.main-content .resident-actions button,
-.main-content .resident-actions a,
-.main-content .resident-link {
-    background: var(--primary);
-    color: var(--on-primary);
-    border-radius: var(--radius);
-    font-weight: 600;
-}
 .main-content .resident-actions a:hover,
 .main-content .resident-link:hover { background: var(--primary-dark); }
-.main-content .resident-actions a { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
 .main-content .resident-actions { flex-wrap: wrap; }
 .main-content .resident-actions a:hover { background: var(--primary-soft); }
 
@@ -799,8 +926,15 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 
 .house-form input,
 .house-form textarea,
-.budget-form input,
-.budget-form select,
+.inline-form input,
+.inline-form select,
+.field input,
+.field select,
+.field textarea {
+    border: 1px solid var(--input-border) !important;
+}
+.house-form input,
+.house-form textarea,
 .inline-form input,
 .inline-form select,
 .assessment-grid input,
@@ -814,20 +948,17 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 }
 .house-form input:focus,
 .house-form textarea:focus,
-.budget-form input:focus,
-.budget-form select:focus,
 .inline-form input:focus,
 .inline-form select:focus,
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
-    background: var(--surface);
-    border-color: var(--primary);
+    background: var(--surface) !important;
+    border-color: var(--primary) !important;
     box-shadow: 0 0 0 3px var(--primary-ring);
     outline: none;
 }
 .house-form button,
-.budget-form button,
 .inline-form button,
 .action-button,
 .assessment-grid button,
@@ -835,10 +966,10 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 .btn {
     background: var(--primary) !important;
     color: var(--on-primary) !important;
+    border: 0;
     border-radius: var(--radius) !important;
 }
 .house-form button:hover,
-.budget-form button:hover,
 .inline-form button:hover,
 .action-button:hover,
 .assessment-grid button:hover,
@@ -854,10 +985,19 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
     border-top: 5px solid var(--primary);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
+    margin-bottom: 18px;
+    padding: 22px;
 }
-.main-content .program-card h3 { color: var(--primary); }
+.main-content .program-card h3 { margin: 0 0 12px; color: var(--primary); }
+.main-content .program-card ul { margin: 10px 0 0; padding-left: 22px; }
+.main-content .program-card li { margin: 6px 0; }
+.main-content .program-card .program-apply { margin-top: 14px; }
 
+.main-content .password-card { width: 100%; max-width: 520px; margin: 40px auto; }
+.main-content .password-card label { display: block; margin: 14px 0 6px; }
 .main-content .password-card input {
+    width: 100%;
+    padding: 10px;
     border: 1px solid var(--input-border);
     border-radius: var(--radius);
     background: var(--input-bg);
@@ -871,27 +1011,54 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 }
 .main-content .password-card button:focus-visible { outline: 3px solid var(--primary-ring); outline-offset: 2px; }
 .main-content .password-card button {
+    margin-top: 18px;
+    padding: 10px 16px;
+    border: 0;
     border-radius: var(--radius);
     background: var(--primary);
     color: var(--on-primary);
+    cursor: pointer;
+    font-weight: 600;
 }
 .main-content .password-card button:hover { background: var(--primary-dark); }
 .main-content .password-error { color: var(--danger); }
 
-.main-content .resident-form > label input,
-.main-content .resident-form > label select,
-.main-content .resident-search .search-input {
-    border-color: var(--input-border);
-    border-radius: var(--radius);
-    background: var(--input-bg);
-    color: var(--text);
+.main-content .resident-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
 }
+.main-content .resident-form > label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.main-content .resident-form > label input,
+.main-content .resident-form > label select {
+    width: 100%;
+    padding: 10px;
+    font: inherit;
+}
+.main-content .resident-form .full-width,
+.main-content .resident-form > .application-form-section { grid-column: 1 / -1; }
+.main-content .resident-actions { display: flex; align-items: center; gap: 10px; }
 .main-content .resident-actions button,
 .main-content .resident-actions a,
 .main-content .resident-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border-radius: var(--radius);
     background: var(--primary);
     color: var(--on-primary);
+    padding: 9px 13px;
+    border: 0;
+    text-decoration: none;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
 }
 .main-content .resident-actions a {
     border: 1px solid var(--primary);
@@ -900,7 +1067,6 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 }
 
 .house-form label,
-.budget-form label,
 .inline-form label,
 .field label {
     color: var(--muted);
@@ -911,8 +1077,6 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 
 .house-form input,
 .house-form textarea,
-.budget-form input,
-.budget-form select,
 .inline-form input,
 .inline-form select,
 .field input,
@@ -925,7 +1089,6 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 }
 
 .house-form button,
-.budget-form button,
 .inline-form button,
 .field button,
 .btn {
@@ -934,6 +1097,39 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
     border-radius: var(--radius) !important;
     font-size: 13px;
     font-weight: 600;
+}
+.house-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+.house-form label { display: grid; gap: 5px; }
+.house-form .wide { grid-column: 1 / -1; }
+.house-form button { justify-self: start; width: auto; }
+@media (max-width: 700px) {
+    .house-form { grid-template-columns: minmax(0, 1fr); }
+}
+.assessment-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+.assessment-grid label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--muted);
+}
+.assessment-grid input { flex: 0 0 auto; accent-color: var(--primary); }
+.field { margin: 14px 0; }
+.field input, .field select, .field textarea { width: 100%; }
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    cursor: pointer;
 }
 .main-content .resident-actions a:hover { background: var(--primary-soft); }
 .main-content .resident-notice {
@@ -948,6 +1144,30 @@ body.login-page .container { display: flex; width: 100%; min-height: 100vh; alig
 }
 .main-content .resident-table tbody td { border-color: var(--border); }
 .main-content .resident-table tbody td::before { color: var(--muted); }
+
+@media (max-width: 600px) {
+    .certificate-review-heading { flex-direction: column; }
+    .certificate-review-actions { flex-direction: row; flex-wrap: wrap; }
+    .assessment-grid { grid-template-columns: minmax(0, 1fr); }
+    .main-content .resident-form { grid-template-columns: minmax(0, 1fr); }
+    .main-content .resident-form .full-width,
+    .main-content .resident-form > .application-form-section { grid-column: auto; }
+    .main-content .password-card { margin: 24px auto; }
+    .certificate-request-columns {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "document" "tenancy" "purpose" "submit";
+        gap: 14px;
+    }
+    .certificate-request-left,
+    .certificate-request-right { display: contents; }
+    .certificate-request-document { grid-area: document; }
+    .certificate-request-tenancy { grid-area: tenancy; }
+    .certificate-request-purpose { grid-area: purpose; }
+    .certificate-request-submit { grid-area: submit; }
+    .certificate-request-columns.has-certificate-requirements {
+        grid-template-areas: "document" "tenancy" "requirements" "purpose" "submit";
+    }
+}
 
 
 @media (max-width: 900px) {

@@ -374,28 +374,6 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
     <title>Manage Residents</title>
     <link rel="stylesheet" href="../theme.css">
     <link rel="stylesheet" href="../application/application_style.css">
-    <style>
-        .resident-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-        .resident-form > label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; }
-        .resident-form > label input, .resident-form > label select, .search-input { width: 100%; padding: 10px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--input-bg); color: var(--text); font: inherit; }
-        .resident-form .full-width, .resident-form > .application-form-section { grid-column: 1 / -1; }
-        .resident-actions { display: flex; gap: 10px; align-items: center; }
-        .resident-actions button, .resident-actions a, .resident-link { display: inline-block; padding: 9px 13px; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--on-primary); text-decoration: none; cursor: pointer; font: inherit; }
-        .resident-actions a { background: var(--surface-alt); color: var(--text); }
-        .resident-search { display: flex; gap: 10px; margin-bottom: 16px; }
-        .resident-notice { margin-bottom: 15px; padding: 12px; border-radius: var(--radius); background: var(--warning-bg); color: var(--warning); }
-        .resident-table th, .resident-table td { padding: 8px; font-size: 12px; }
-        .resident-table th { font-size: 11px; }
-        .resident-table td:last-child a { display: block; width: 100%; margin: 0 0 5px; padding: 6px; text-align: center; white-space: normal; font-size: 11px; }
-        .account-status { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
-        .account-status.active { background: var(--success-bg); color: var(--success); }
-        .account-status.inactive { background: var(--danger-bg); color: var(--danger); }
-        .resident-account-form { margin-top: 6px; }
-        .resident-account-form button { width: 100%; padding: 7px; border: 0; border-radius: var(--radius-sm); color: var(--on-primary); cursor: pointer; font: inherit; font-size: 11px; }
-        .resident-account-form .deactivate-account { background: var(--danger); }
-        .resident-account-form .reactivate-account { background: var(--success); }
-        @media (max-width: 600px) { .resident-form { grid-template-columns: 1fr; } .resident-form .full-width { grid-column: auto; } }
-    </style>
 </head>
 <body>
 <div class="dashboard">

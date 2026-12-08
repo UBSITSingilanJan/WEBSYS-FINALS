@@ -374,6 +374,20 @@ CREATE TABLE IF NOT EXISTS `distribution_schedule` (
   CONSTRAINT `fk_distribution_application` FOREIGN KEY (`applicant_id`) REFERENCES `application` (`applicant_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS `distribution_history` (
+  `history_id` int(11) NOT NULL AUTO_INCREMENT,
+  `applicant_id` int(11) NOT NULL,
+  `release_id` int(11) DEFAULT NULL,
+  `action` enum('Schedule Created','Schedule Updated','Release Recorded','Release Updated','Release Verified','Acknowledgment Recorded') NOT NULL,
+  `details` text DEFAULT NULL,
+  `performed_by` int(11) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`history_id`),
+  KEY `idx_distribution_history_applicant` (`applicant_id`, `created_at`),
+  KEY `idx_distribution_history_release` (`release_id`),
+  KEY `idx_distribution_history_actor` (`performed_by`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE IF NOT EXISTS `household_record` (
   `household_id` int(11) NOT NULL AUTO_INCREMENT,
   `household_code` varchar(30) NOT NULL,
@@ -430,6 +444,72 @@ CREATE TABLE IF NOT EXISTS `certificate_request` (
   CONSTRAINT `fk_certificate_request_resident` FOREIGN KEY (`resident_id`) REFERENCES `resident_information` (`resident_id`),
   CONSTRAINT `fk_certificate_request_created_by` FOREIGN KEY (`created_by`) REFERENCES `user` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `certificate_request_document` (
+  `document_id` int(11) NOT NULL AUTO_INCREMENT,
+  `request_id` int(11) NOT NULL,
+  `document_type` enum('Valid ID','Landlord Acknowledgment Letter') NOT NULL,
+  `original_name` varchar(255) NOT NULL,
+  `mime_type` varchar(100) NOT NULL,
+  `file_data` longblob NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`document_id`),
+  UNIQUE KEY `uq_certificate_request_document_type` (`request_id`, `document_type`),
+  CONSTRAINT `fk_certificate_request_document_request` FOREIGN KEY (`request_id`) REFERENCES `certificate_request` (`request_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Backfill distribution history for schedules and releases already in the database.
+INSERT INTO `distribution_history` (`applicant_id`, `action`, `details`, `performed_by`, `created_at`)
+SELECT ds.`applicant_id`, 'Schedule Created',
+       CONCAT(
+         'Schedule on record when history tracking was installed: ', ds.`scheduled_date`,
+         IF(ds.`scheduled_time` IS NULL, '', CONCAT(' at ', ds.`scheduled_time`)),
+         IF(ds.`location` IS NULL OR ds.`location` = '', '', CONCAT(' at ', ds.`location`)),
+         IF(ds.`notes` IS NULL OR ds.`notes` = '', '', CONCAT('. ', ds.`notes`))
+       ),
+       ds.`created_by`, ds.`created_at`
+FROM `distribution_schedule` ds
+WHERE NOT EXISTS (
+  SELECT 1 FROM `distribution_history` h
+  WHERE h.`applicant_id` = ds.`applicant_id`
+    AND h.`release_id` IS NULL
+    AND h.`action` = 'Schedule Created'
+);
+
+INSERT INTO `distribution_history` (`applicant_id`, `release_id`, `action`, `details`, `created_at`)
+SELECT ar.`applicant_id`, ar.`release_id`, 'Release Recorded',
+       CONCAT('Existing release on record: amount ', ar.`amount`, ', date ', ar.`release_date`, '.'),
+       TIMESTAMP(ar.`release_date`)
+FROM `assistance_release` ar
+WHERE NOT EXISTS (
+  SELECT 1 FROM `distribution_history` h
+  WHERE h.`release_id` = ar.`release_id`
+    AND h.`action` = 'Release Recorded'
+);
+
+INSERT INTO `distribution_history` (`applicant_id`, `release_id`, `action`, `details`, `performed_by`, `created_at`)
+SELECT ar.`applicant_id`, ar.`release_id`, 'Release Verified',
+       'Release was verified before history tracking was installed.',
+       ar.`verified_by`, COALESCE(ar.`verified_at`, TIMESTAMP(ar.`release_date`))
+FROM `assistance_release` ar
+WHERE ar.`verification_status` = 'Verified'
+  AND NOT EXISTS (
+    SELECT 1 FROM `distribution_history` h
+    WHERE h.`release_id` = ar.`release_id`
+      AND h.`action` = 'Release Verified'
+  );
+
+INSERT INTO `distribution_history` (`applicant_id`, `release_id`, `action`, `details`, `created_at`)
+SELECT ar.`applicant_id`, ar.`release_id`, 'Acknowledgment Recorded',
+       CONCAT('Acknowledgment ', ar.`acknowledgment_no`, ' was recorded before history tracking was installed.'),
+       COALESCE(ar.`acknowledged_at`, TIMESTAMP(ar.`release_date`))
+FROM `assistance_release` ar
+WHERE ar.`acknowledgment_no` IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM `distribution_history` h
+    WHERE h.`release_id` = ar.`release_id`
+      AND h.`action` = 'Acknowledgment Recorded'
+  );
 
 COMMIT;
 

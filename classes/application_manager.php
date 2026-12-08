@@ -127,7 +127,7 @@ class ApplicationManager {
         return $update->rowCount() === 1;
     }
 
-    public function record_release($applicant_id, $amount, $release_date, $remarks) {
+    public function record_release($applicant_id, $amount, $release_date, $remarks, $performed_by = null) {
 
         $validation = $this->validate_release_input($amount, $release_date);
 
@@ -146,14 +146,39 @@ class ApplicationManager {
                    VALUES
                    (:applicant_id, :amount, :release_date, :remarks)";
 
-        $stmt = $this->pdo->prepare($insert);
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare($insert);
+            $stmt->execute([
+                ":applicant_id" => $applicant_id,
+                ":amount" => number_format((float)$amount, 2, '.', ''),
+                ":release_date" => $release_date,
+                ":remarks" => trim($remarks) !== "" ? trim($remarks) : null
+            ]);
 
-        $stmt->execute([
-            ":applicant_id" => $applicant_id,
-            ":amount" => number_format((float)$amount, 2, '.', ''),
-            ":release_date" => $release_date,
-            ":remarks" => trim($remarks) !== "" ? trim($remarks) : null
-        ]);
+            $releaseId = (int)$this->pdo->lastInsertId();
+            $history = $this->pdo->prepare(
+                "INSERT INTO distribution_history (applicant_id, release_id, action, details, performed_by)
+                 VALUES (:applicant_id, :release_id, 'Release Recorded', :details, :performed_by)"
+            );
+            $history->execute([
+                ':applicant_id' => $applicant_id,
+                ':release_id' => $releaseId,
+                ':details' => sprintf(
+                    'Assistance release recorded: amount %s, date %s.%s',
+                    number_format((float)$amount, 2, '.', ''),
+                    $release_date,
+                    trim($remarks) !== '' ? ' ' . trim($remarks) : ''
+                ),
+                ':performed_by' => $performed_by,
+            ]);
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
 
         return [
             "success" => true,
@@ -161,7 +186,7 @@ class ApplicationManager {
         ];
     }
 
-    public function update_release($release_id, $applicant_id, $amount, $release_date, $remarks) {
+    public function update_release($release_id, $applicant_id, $amount, $release_date, $remarks, $performed_by = null) {
 
         $validation = $this->validate_release_input($amount, $release_date);
 
@@ -176,7 +201,7 @@ class ApplicationManager {
         }
 
         
-        $check = "SELECT release_id
+        $check = "SELECT release_id, amount, release_date, remarks
                   FROM assistance_release
                   WHERE release_id = :release_id
                   AND applicant_id = :applicant_id";
@@ -188,29 +213,71 @@ class ApplicationManager {
             ":applicant_id" => $applicant_id
         ]);
 
-        if (!$stmt->fetch(PDO::FETCH_ASSOC)) {
+        $existingRelease = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$existingRelease) {
             return [
                 "success" => false,
                 "message" => "Release record not found."
             ];
         }
 
+        $normalizedAmount = number_format((float)$amount, 2, '.', '');
+        $normalizedRemarks = trim($remarks) !== "" ? trim($remarks) : null;
+        $releaseChanged = number_format((float)$existingRelease['amount'], 2, '.', '') !== $normalizedAmount
+            || $existingRelease['release_date'] !== $release_date
+            || $existingRelease['remarks'] !== $normalizedRemarks;
         $update = "UPDATE assistance_release
                    SET amount = :amount,
                        release_date = :release_date,
-                       remarks = :remarks
+                       remarks = :remarks,
+                       verification_status = CASE WHEN :reset_verification = 1 THEN 'Pending' ELSE verification_status END,
+                       verified_by = CASE WHEN :reset_verified_by = 1 THEN NULL ELSE verified_by END,
+                       verified_at = CASE WHEN :reset_verified_at = 1 THEN NULL ELSE verified_at END,
+                       acknowledgment_no = CASE WHEN :reset_acknowledgment = 1 THEN NULL ELSE acknowledgment_no END,
+                       acknowledged_at = CASE WHEN :reset_acknowledged_at = 1 THEN NULL ELSE acknowledged_at END
                    WHERE release_id = :release_id
                    AND applicant_id = :applicant_id";
 
-        $stmt = $this->pdo->prepare($update);
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare($update);
+            $stmt->execute([
+                ":amount" => $normalizedAmount,
+                ":release_date" => $release_date,
+                ":remarks" => $normalizedRemarks,
+                ":reset_verification" => $releaseChanged ? 1 : 0,
+                ":reset_verified_by" => $releaseChanged ? 1 : 0,
+                ":reset_verified_at" => $releaseChanged ? 1 : 0,
+                ":reset_acknowledgment" => $releaseChanged ? 1 : 0,
+                ":reset_acknowledged_at" => $releaseChanged ? 1 : 0,
+                ":release_id" => $release_id,
+                ":applicant_id" => $applicant_id
+            ]);
 
-        $stmt->execute([
-            ":amount" => number_format((float)$amount, 2, '.', ''),
-            ":release_date" => $release_date,
-            ":remarks" => trim($remarks) !== "" ? trim($remarks) : null,
-            ":release_id" => $release_id,
-            ":applicant_id" => $applicant_id
-        ]);
+            if ($releaseChanged) {
+                $history = $this->pdo->prepare(
+                    "INSERT INTO distribution_history (applicant_id, release_id, action, details, performed_by)
+                     VALUES (:applicant_id, :release_id, 'Release Updated', :details, :performed_by)"
+                );
+                $history->execute([
+                    ':applicant_id' => $applicant_id,
+                    ':release_id' => $release_id,
+                    ':details' => sprintf(
+                        'Release details updated: amount %s, date %s.%s Verification and acknowledgment were reset and must be completed again.',
+                        $normalizedAmount,
+                        $release_date,
+                        $normalizedRemarks !== null ? ' ' . $normalizedRemarks : ''
+                    ),
+                    ':performed_by' => $performed_by,
+                ]);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $exception) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $exception;
+        }
 
         return [
             "success" => true,

@@ -93,22 +93,29 @@ $lockResidentProfileFields = !empty($lockResidentProfileFields);
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
-        const residencyType = document.getElementById('residency-type');
+        const tenureStatus = document.getElementById('tenure-status');
         const moveInDateField = document.getElementById('move-in-date-field');
         const moveInDateInput = document.getElementById('move-in-date');
+        const landlordFields = document.getElementById('landlord-fields');
+        const landlordName = document.getElementById('landlord-name');
+        const landlordDocument = document.getElementById('landlord-document');
 
-        if (!residencyType || !moveInDateField || !moveInDateInput) return;
+        if (!tenureStatus || !moveInDateField || !moveInDateInput) return;
 
         const updateMoveInDateVisibility = () => {
-            const isTemporary = residencyType.value === 'Temporary Resident';
-            moveInDateField.hidden = !isTemporary;
-            moveInDateField.style.display = isTemporary ? 'flex' : 'none';
-            moveInDateInput.required = isTemporary;
-            moveInDateInput.disabled = !isTemporary;
-            if (!isTemporary) moveInDateInput.value = '';
+            const isTenant = tenureStatus.value === 'Tenant';
+            const needsDate = isTenant;
+            moveInDateField.hidden = !needsDate;
+            moveInDateField.style.display = needsDate ? 'flex' : 'none';
+            moveInDateInput.required = needsDate;
+            moveInDateInput.disabled = !needsDate;
+            if (landlordFields) {
+                landlordFields.hidden = !isTenant;
+                if (landlordName) landlordName.required = isTenant;
+                if (landlordDocument) landlordDocument.required = isTenant && landlordDocument.dataset.hasFile !== '1';
+            }
         };
-
-        residencyType.addEventListener('change', updateMoveInDateVisibility);
+        tenureStatus.addEventListener('change', updateMoveInDateVisibility);
         updateMoveInDateVisibility();
     });
 </script>
@@ -128,20 +135,6 @@ $lockResidentProfileFields = !empty($lockResidentProfileFields);
         <label>Barangay *
             <input class="form-control" type="text" name="barangay" maxlength="100" value="<?= $profileValue('barangay') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
-        <label>Residency type *
-            <select class="form-control" name="residency_type" id="residency-type" required>
-                <option value="">Select residency type</option>
-                <?php foreach (['Permanent Resident', 'Temporary Resident'] as $option): ?>
-                    <option value="<?= $option ?>" <?= ($profileValues['residency_type'] ?? '') === $option ? 'selected' : '' ?>><?= $option ?></option>
-                <?php endforeach; ?>
-            </select>
-        </label>
-        <label id="move-in-date-field" class="application-full" <?= ($profileValues['residency_type'] ?? '') !== 'Temporary Resident' ? 'hidden' : '' ?>>Date moved into this barangay *
-            <input class="form-control" type="date" name="move_in_date" id="move-in-date" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('move_in_date') ?>" <?= !empty($requireAidProfileFields) ? 'readonly' : '' ?> <?= ($profileValues['residency_type'] ?? '') === 'Temporary Resident' ? 'required' : '' ?>>
-            <?php if (!empty($requireAidProfileFields)): ?>
-                <span class="application-help">This date is used to assess your six-month residency requirement.</span>
-            <?php endif; ?>
-        </label>
         <label>City / municipality *
             <input class="form-control" type="text" name="city" maxlength="100" value="<?= $profileValue('city') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
@@ -151,9 +144,54 @@ $lockResidentProfileFields = !empty($lockResidentProfileFields);
         <label>ZIP code *
             <input class="form-control" type="text" name="zipcode" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" value="<?= $profileValue('zipcode') ?>" required <?= $lockResidentProfileFields ? 'readonly aria-readonly="true"' : '' ?>>
         </label>
+        <?php
+        $tenureValue = (string)($profileValues['tenure_status'] ?? '');
+        if ($tenureValue === '') {
+            $legacyType = (string)($profileValues['residency_type'] ?? '');
+            $tenureValue = $legacyType === 'Temporary Resident' ? 'Tenant' : ($legacyType === 'Permanent Resident' ? 'Owner' : '');
+        }
+        $showMoveIn = $tenureValue === 'Tenant';
+        ?>
+        <label>Residency type *
+            <select class="form-control" name="tenure_status" id="tenure-status" required <?= $lockResidentProfileFields ? 'disabled' : '' ?>>
+                <option value="">Select residency type</option>
+                <option value="Owner" <?= $tenureValue === 'Owner' ? 'selected' : '' ?>>Permanent resident (owner / family-owned home)</option>
+                <option value="Tenant" <?= $tenureValue === 'Tenant' ? 'selected' : '' ?>>Tenant (renting or boarding)</option>
+            </select>
+            <?php if ($lockResidentProfileFields): ?><input type="hidden" name="tenure_status" value="<?= htmlspecialchars($tenureValue, ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
+        </label>
+        <label id="move-in-date-field" <?= !$showMoveIn ? 'hidden' : '' ?>>Date moved into this barangay *
+            <input class="form-control" type="date" name="move_in_date" id="move-in-date" max="<?= date('Y-m-d') ?>" value="<?= $profileValue('move_in_date') ?>" <?= !empty($requireAidProfileFields) ? 'readonly' : '' ?> <?= $showMoveIn ? 'required' : '' ?>>
+            <?php if (!empty($requireAidProfileFields)): ?>
+                <span class="application-help">This date is used to assess your six-month residency requirement.</span>
+            <?php endif; ?>
+        </label>
+        <div id="landlord-fields" class="application-full landlord-fields" <?= $tenureValue !== 'Tenant' ? 'hidden' : '' ?>>
+            <p class="application-label">Landlord / property owner</p>
+            <div class="application-fields-grid">
+                <label>Landlord name *
+                    <input class="form-control" type="text" name="landlord_name" id="landlord-name" maxlength="150" value="<?= $profileValue('landlord_name') ?>" <?= $lockResidentProfileFields ? 'readonly' : '' ?>>
+                </label>
+                <label>Landlord contact number
+                    <input class="form-control" type="text" name="landlord_contact" maxlength="11" pattern="[0-9]{11}" inputmode="numeric" placeholder="09XXXXXXXXX" value="<?= $profileValue('landlord_contact') ?>" <?= $lockResidentProfileFields ? 'readonly' : '' ?>>
+                </label>
+                <?php if (!empty($allowLandlordDocument)): ?>
+                    <label class="application-full">Landlord acknowledgment letter or lease contract <?= empty($profileValues['landlord_doc_path']) ? '*' : '(upload only to replace)' ?>
+                        <input class="application-file" type="file" name="landlord_document" id="landlord-document" accept=".jpg,.jpeg,.png,.webp,.pdf" data-has-file="<?= empty($profileValues['landlord_doc_path']) ? '0' : '1' ?>">
+                        <span class="application-help">JPEG, PNG, WebP or PDF, up to 10 MB. It must be signed by the landlord.</span>
+                        <?php if (!empty($profileValues['landlord_doc_path']) && !empty($profileValues['resident_id'])): ?>
+                            <a class="application-help" href="<?= htmlspecialchars($landlordDocumentBase ?? '../', ENT_QUOTES, 'UTF-8') ?>resident_document.php?id=<?= (int)$profileValues['resident_id'] ?>" target="_blank" rel="noopener">View the document on file (<?= $profileValue('landlord_doc_name') ?>)</a>
+                        <?php endif; ?>
+                    </label>
+                <?php elseif (!$lockResidentProfileFields): ?>
+                    <p class="application-help application-full">Bring the landlord's signed acknowledgment letter or your lease contract to the barangay hall so staff can attach it to your record.</p>
+                <?php endif; ?>
+            </div>
+        </div>
     </div>
 </section>
 
+<?php if (empty($hideAidExtras)): ?>
 <section class="application-form-section" aria-labelledby="education-heading">
     <h4 id="education-heading">Education and Livelihood</h4>
     <div class="application-fields-grid">
@@ -255,3 +293,4 @@ $lockResidentProfileFields = !empty($lockResidentProfileFields);
         </label>
     </div>
 </section>
+<?php endif; ?>

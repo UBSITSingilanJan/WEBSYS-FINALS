@@ -16,6 +16,7 @@ require_once "../classes/resident.php";
 require_once "../classes/applicant.php";
 require_once "../classes/program_manager.php";
 require_once "../classes/resident_profile.php";
+require_once "../classes/resident_document.php";
 
 $residentManager = new Resident($pdo);
 $applicantManager = new Applicant($pdo);
@@ -78,11 +79,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
         http_response_code(404);
         exit('Resident record not found.');
     }
-    $profileResult = ResidentProfile::from_post($_POST);
+    // Education, health and family details belong to the aid application, not to the
+    // resident record form: keep whatever is already stored for them.
+    $existingResident = $isEditing ? ($residentManager->find_resident($residentId) ?: []) : [];
+    $profilePost = $_POST;
+    foreach (['education', 'occupation', 'school', 'yearlevel', 'course', 'enrolled', 'attained', 'monthly_income',
+              'health_condition', 'soloparent', 'children', 'member', 'program', 'dependent', 'relationship', 'issues'] as $aidField) {
+        $profilePost[$aidField] = (string)($existingResident[$aidField] ?? '');
+    }
+    foreach (['benefits', 'senior'] as $aidListField) {
+        $storedList = json_decode((string)($existingResident[$aidListField] ?? ''), true);
+        $profilePost[$aidListField] = is_array($storedList) ? $storedList : [];
+    }
+    $profileResult = ResidentProfile::from_post($profilePost);
     $resident = $profileResult['data'] ? array_merge($_POST, $profileResult['data']) : $_POST;
+    $resident['resident_id'] = $residentId;
+    $resident['landlord_doc_path'] = $existingResident['landlord_doc_path'] ?? null;
+    $resident['landlord_doc_name'] = $existingResident['landlord_doc_name'] ?? null;
     $resident['email'] = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
     $error = $profileResult['error'] ?? '';
     $accountPassword = is_string($_POST['account_password'] ?? null) ? $_POST['account_password'] : '';
+    $landlordDocument = null;
+    if ($error === '' && ($resident['tenure_status'] ?? '') === 'Tenant') {
+        if (ResidentDocument::wasSent('landlord_document')) {
+            $documentError = null;
+            $landlordDocument = ResidentDocument::store('landlord_document', $documentError);
+            if (!$landlordDocument) {
+                $error = $documentError;
+            }
+        } elseif (empty($existingResident['landlord_doc_path'])) {
+            $error = 'Upload the landlord acknowledgment letter or lease contract for this tenant.';
+        }
+    }
     if ($error === '' && !$isEditing && $resident['email'] === '') {
         $error = 'Enter an email address for the resident account.';
     } elseif (
@@ -335,6 +363,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
                             $_SESSION['resident_flash'] = 'Resident and pending application added successfully.';
                         }
                     }
+                    if ($landlordDocument) {
+                        ResidentDocument::attach($pdo, (int)$residentId, $landlordDocument);
+                        ResidentDocument::discard($existingResident['landlord_doc_path'] ?? null ? ['path' => $existingResident['landlord_doc_path']] : null);
+                        $landlordDocument = null;
+                    }
                     $pdo->commit();
                     header('Location: resident_management.php?edit=' . urlencode((string)$residentId));
                     exit();
@@ -342,6 +375,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save'
                     if ($pdo->inTransaction()) {
                         $pdo->rollBack();
                     }
+                    ResidentDocument::discard($landlordDocument);
                     $isDuplicateEmail = (int)($exception->errorInfo[1] ?? 0) === 1062
                         && strpos($exception->getMessage(), 'unique_email') !== false;
                     error_log($isDuplicateEmail
@@ -372,7 +406,7 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Manage Residents</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?php echo (int)filemtime(__DIR__ . '/../theme.css'); ?>">
     <link rel="stylesheet" href="../application/application_style.css">
 </head>
 <body>
@@ -381,84 +415,90 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
 
     <main class="main-content">
         <div class="topbar">
-            <h2>Manage Residents</h2>
-            <a class="search-clear" href="resident_management.php?action=add">Add New Resident</a>
+            <div>
+                <?php if ($formOpen): ?>
+                    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="resident_management.php"><i data-icon="arrowLeft"></i>All residents</a></nav>
+                <?php endif; ?>
+                <h2><?php echo $formOpen ? ($isEditing ? 'Resident Profile' : 'Add New Resident') : 'Manage Residents'; ?></h2>
+                <p class="page-subtitle"><?php echo $formOpen ? 'Update the resident\'s details, then save.' : 'Search, view and update resident records and accounts.'; ?></p>
+            </div>
+            <?php if (!$formOpen): ?>
+                <div class="topbar-actions"><a class="ui-btn" href="resident_management.php?action=add">Add New Resident</a></div>
+            <?php elseif ($isEditing): ?>
+                <div class="topbar-actions"><a class="ui-btn ui-btn-outline" href="resident_record.php?id=<?php echo urlencode((string)$residentId); ?>">Aid History</a></div>
+            <?php endif; ?>
         </div>
 
         <?php if ($flash !== ''): ?><div class="panel resident-notice" role="status"><?php echo $escape($flash); ?></div><?php endif; ?>
         <?php if ($error !== ''): ?><div class="panel resident-notice" role="alert"><?php echo $escape($error); ?></div><?php endif; ?>
 
+        <?php if (!$formOpen || $search !== ''): ?>
         <section class="panel">
-            <div class="panel-header"><h3>Find a resident</h3></div>
+            <div class="panel-header"><h3>Find a resident</h3><span class="muted"><?php echo count($residents); ?> record(s)</span></div>
             <form method="get" class="resident-search">
-                <input class="search-input" type="search" name="q" value="<?php echo $escape($search); ?>" placeholder="Search by name, resident ID, address, email, or contact">
+                <input class="search-input" type="search" name="q" value="<?php echo $escape($search); ?>" placeholder="Search name, ID, address, email or contact…">
                 <button class="search-btn" type="submit">Search</button>
                 <?php if ($search !== ''): ?><a class="search-clear" href="resident_management.php">Clear</a><?php endif; ?>
             </form>
 
             <?php if ($search !== '' || !$formOpen): ?>
                 <div class="table-wrapper">
-                    <table class="applicant-table resident-table">
+                    <table class="applicant-table">
                         <colgroup>
-                            <col style="width: 10%">
-                            <col style="width: 14%">
-                            <col style="width: 6%">
+                            <col style="width: 22%">
                             <col style="width: 12%">
-                            <col style="width: 19%">
-                            <col style="width: 12%">
-                            <col style="width: 12%">
-                            <col style="width: 15%">
+                            <col style="width: 25%">
+                            <col style="width: 11%">
+                            <col style="width: 9%">
+                            <col style="width: 21%">
                         </colgroup>
-                        <thead><tr><th scope="col">Resident ID</th><th scope="col">Name</th><th scope="col">Age</th><th scope="col">Contact</th><th scope="col">Address</th><th scope="col">Aid Status</th><th scope="col">Account</th><th scope="col">Actions</th></tr></thead>
+                        <thead><tr><th scope="col">Resident</th><th scope="col">Contact</th><th scope="col">Address</th><th scope="col">Aid</th><th scope="col">Account</th><th scope="col" class="col-actions">Actions</th></tr></thead>
                         <tbody>
                         <?php foreach ($residents as $item): ?>
+                            <?php $accountStatus = $item['account_status'] ?? 'Active'; ?>
                             <tr>
-                                <td data-label="Resident ID"><?php echo $escape($item['resident_id']); ?></td>
-                                <td data-label="Name"><?php echo $escape(trim(implode(' ', array_filter([$item['firstname'], $item['middlename'], $item['lastname'], $item['suffix']])))); ?></td>
-                                <td data-label="Age"><?php echo $escape($item['age'] ?? ''); ?></td>
-                                <td data-label="Contact"><?php echo $escape($item['contact'] ?? ''); ?></td>
-                                <td data-label="Address"><?php echo $escape($item['address'] ?? ''); ?></td>
-                                <td data-label="Aid Status">
-                                    <span class="badge <?php echo !empty($item['has_received_aid']) ? 'badge-yes' : 'badge-no'; ?>">
-                                        <?php echo !empty($item['has_received_aid']) ? 'Received aid' : 'No aid record'; ?>
-                                    </span>
+                                <td data-label="Resident">
+                                    <span class="cell-main"><a href="resident_management.php?edit=<?php echo urlencode((string)$item['resident_id']); ?>"><?php echo $escape(trim(implode(' ', array_filter([$item['firstname'], $item['middlename'], $item['lastname'], $item['suffix']])))); ?></a></span>
+                                    <span class="cell-sub">ID <?php echo $escape($item['resident_id']); ?><?php echo isset($item['age']) && $item['age'] !== '' ? ' · ' . $escape($item['age']) . ' yrs' : ''; ?></span>
+                                </td>
+                                <td data-label="Contact"><?php echo $escape($item['contact'] ?? '') ?: '<span class="muted">—</span>'; ?></td>
+                                <td data-label="Address"><?php echo $escape($item['address'] ?? '') ?: '<span class="muted">—</span>'; ?></td>
+                                <td data-label="Aid">
+                                    <span class="badge <?php echo !empty($item['has_received_aid']) ? 'badge-yes' : 'unknown'; ?>"><?php echo !empty($item['has_received_aid']) ? 'Received' : 'None'; ?></span>
                                 </td>
                                 <td data-label="Account">
                                     <?php if (!empty($item['account_user_id'])): ?>
-                                        <?php $accountStatus = $item['account_status'] ?? 'Active'; ?>
-                                        <span class="account-status <?php echo strtolower($accountStatus) === 'inactive' ? 'inactive' : 'active'; ?>">
-                                            <?php echo $escape($accountStatus); ?>
-                                        </span>
+                                        <span class="account-status <?php echo strtolower($accountStatus) === 'inactive' ? 'inactive' : 'active'; ?>"><?php echo $escape($accountStatus); ?></span>
                                     <?php else: ?>
-                                        <span class="history-empty">No linked account</span>
+                                        <span class="history-empty">No account</span>
                                     <?php endif; ?>
                                 </td>
-                                <td data-label="Actions">
-                                    <a class="resident-link" href="resident_management.php?edit=<?php echo urlencode((string)$item['resident_id']); ?>">View / Edit</a>
-                                    <a class="open-record-btn" href="resident_record.php?id=<?php echo urlencode((string)$item['resident_id']); ?>">Aid History</a>
-                                    <?php if (!empty($item['account_user_id'])): ?>
-                                        <form method="post" class="resident-account-form" onsubmit="return confirm('Changing account status affects resident sign-in. Their records and aid history will remain.');">
-                                            <input type="hidden" name="action" value="set_account_status">
-                                            <input type="hidden" name="resident_id" value="<?php echo (int)$item['resident_id']; ?>">
-                                            <input type="hidden" name="account_status" value="<?php echo $accountStatus === 'Inactive' ? 'Active' : 'Inactive'; ?>">
-                                            <input type="hidden" name="q" value="<?php echo $escape($search); ?>">
-                                            <button type="submit" class="<?php echo $accountStatus === 'Inactive' ? 'reactivate-account' : 'deactivate-account'; ?>">
-                                                <?php echo $accountStatus === 'Inactive' ? 'Reactivate account' : 'Deactivate account'; ?>
-                                            </button>
-                                        </form>
-                                    <?php endif; ?>
+                                <td data-label="Actions" class="col-actions">
+                                    <div class="table-actions">
+                                        <a class="ui-btn ui-btn-sm" href="resident_management.php?edit=<?php echo urlencode((string)$item['resident_id']); ?>">Edit</a>
+                                        <a class="ui-btn ui-btn-sm ui-btn-outline" href="resident_record.php?id=<?php echo urlencode((string)$item['resident_id']); ?>">History</a>
+                                        <?php if (!empty($item['account_user_id'])): ?>
+                                            <form method="post" onsubmit="return confirm('Changing account status affects resident sign-in. Their records and aid history will remain.');">
+                                                <input type="hidden" name="action" value="set_account_status">
+                                                <input type="hidden" name="resident_id" value="<?php echo (int)$item['resident_id']; ?>">
+                                                <input type="hidden" name="account_status" value="<?php echo $accountStatus === 'Inactive' ? 'Active' : 'Inactive'; ?>">
+                                                <input type="hidden" name="q" value="<?php echo $escape($search); ?>">
+                                                <button type="submit" class="ui-btn ui-btn-sm ui-btn-outline" title="<?php echo $accountStatus === 'Inactive' ? 'Reactivate account' : 'Deactivate account'; ?>"><?php echo $accountStatus === 'Inactive' ? 'Reactivate' : 'Deactivate'; ?></button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                        <?php if (!$residents): ?><tr><td class="empty-message" colspan="8"><?php echo $search !== '' ? 'No matching residents found.' : 'No resident records yet.'; ?></td></tr><?php endif; ?>
+                        <?php if (!$residents): ?><tr><td class="empty-message" colspan="6"><?php echo $search !== '' ? 'No matching residents found.' : 'No resident records yet.'; ?></td></tr><?php endif; ?>
                         </tbody>
                     </table>
                 </div>
             <?php endif; ?>
         </section>
-
+        <?php endif; ?>
         <?php if ($formOpen): ?>
-            <section class="panel" style="margin-top: 18px">
+            <section class="panel">
                 <div class="panel-header"><h3><?php echo $isEditing ? 'Resident Profile' : 'Add Resident'; ?></h3></div>
                 <?php if ($duplicates): ?>
                     <p>Possible duplicate records:</p>
@@ -475,6 +515,7 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
                 <form method="post" enctype="multipart/form-data" class="resident-form">
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="resident_id" value="<?php echo $escape($residentId); ?>">
+                    <?php $hideAidExtras = true; $allowLandlordDocument = true; $landlordDocumentBase = '../'; ?>
                     <?php require "../application/resident_profile_fields.php"; ?>
 
                     <section class="application-form-section full-width" aria-labelledby="resident-contact-heading">
@@ -492,9 +533,9 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
                         </div>
                     </section>
 
-                    <div class="resident-actions full-width">
-                        <button type="submit">Save Resident</button>
-                        <a href="resident_management.php">Cancel</a>
+                    <div class="form-actions full-width">
+                        <a class="ui-btn ui-btn-outline" href="resident_management.php">Cancel</a>
+                        <button type="submit" class="ui-btn">Save Resident</button>
                     </div>
                 </form>
             </section>

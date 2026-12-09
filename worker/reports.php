@@ -2,6 +2,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../dbconn.php';
 require_once __DIR__ . '/../classes/complaint_report.php';
+require_once __DIR__ . '/../classes/notification.php';
 
 function complaint_worker_escape($value): string
 {
@@ -78,6 +79,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($update->rowCount() !== 1) {
                     $error = 'This complaint has already been reviewed and can no longer be changed.';
                 } else {
+                    $owner = $pdo->prepare('SELECT resident_id, category FROM complaint_report WHERE complaint_id = :id');
+                    $owner->execute([':id' => $complaintId]);
+                    $ownerRow = $owner->fetch(PDO::FETCH_ASSOC);
+                    if ($ownerRow) {
+                        Notification::toResident($pdo, (int)$ownerRow['resident_id'], 'Your report was ' . strtolower($status),
+                            ($ownerRow['category'] ?? 'Report') . ($remarks !== '' ? ': ' . $remarks : '.'), 'resident/report_complaint.php?tab=history', 'Report');
+                    }
                     $_SESSION['complaint_review_flash'] = 'Complaint #' . $complaintId . ' marked ' . strtolower($status) . '.';
                     header('Location: reports.php?tab=reports');
                     exit();
@@ -152,7 +160,7 @@ $recentComplaints = $pdo->query(
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Community Complaints</title>
+    <title>Community Reports</title>
     <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
@@ -161,11 +169,11 @@ $recentComplaints = $pdo->query(
     <main class="main-content">
         <div class="topbar">
             <div>
-                <h2>Community Complaints</h2>
-                <p class="page-subtitle">Review resident reports and follow up on issues in the barangay.</p>
+                <h2>Community Reports</h2>
+                <p class="page-subtitle">Issues reported by residents (noise, sanitation, roads and more). For formal complaints against a person, see Complaints (KP Form 7).</p>
             </div>
             <div class="topbar-actions">
-                <button class="btn-secondary" type="button" onclick="window.print()">Print dashboard</button>
+                <a class="ui-btn ui-btn-outline" href="print_report.php?sections[]=reports">Print Report</a>
             </div>
         </div>
 

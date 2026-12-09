@@ -167,3 +167,8 @@ html.resident-application-document {
 .application-form-section [hidden] {
     display: none !important;
 }
+
+/* Application page inside the resident dashboard layout */
+.application-page .resident-form-card { max-width: none; margin: 0; }
+.application-page .form-actions { margin-top: 18px; }
+.application-page .resident-form-card { border-top-width: 1px; }

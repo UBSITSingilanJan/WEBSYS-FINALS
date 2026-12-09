@@ -451,7 +451,7 @@ class ApplicationManager {
         $placeholders = implode(',', array_fill(0, count($applicant_ids), '?'));
         $documentsByApplicant = [];
 
-        $sql = "SELECT document_id, applicant_id, requirement_label, original_name
+        $sql = "SELECT document_id, applicant_id, requirement_label, original_name, mime_type
                 FROM application_document
                 WHERE applicant_id IN ($placeholders)
                 ORDER BY document_id";
@@ -465,6 +465,7 @@ class ApplicationManager {
                 'legacy_index' => null,
                 'filename' => $document['original_name'],
                 'requirement_label' => $document['requirement_label'] ?? 'Supporting Document',
+                'is_image' => strpos((string)$document['mime_type'], 'image/') === 0,
             ];
         }
 
@@ -491,6 +492,7 @@ class ApplicationManager {
                     'document_id' => null,
                     'legacy_index' => $index,
                     'filename' => basename(str_replace('\\', '/', $path)),
+                    'is_image' => (bool)preg_match('/\.(jpe?g|png|webp)$/i', $path),
                 ];
             }
         }

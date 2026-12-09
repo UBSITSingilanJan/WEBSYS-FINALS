@@ -1,5 +1,8 @@
 <?php
 session_start();
+require_once __DIR__ . '/dbconn.php';
+require_once __DIR__ . '/includes/announcements_feed.php';
+$publicAnnouncements = active_announcements($pdo, true, 3);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -45,6 +48,13 @@ session_start();
                         <p>Follow the status of your submitted requests.</p>
                     </div>
                 </div>
+
+                <?php if ($publicAnnouncements): ?>
+                    <div class="portal-announcements" aria-label="Barangay announcements">
+                        <p class="section-label">Barangay Announcements</p>
+                        <?php render_announcements($publicAnnouncements); ?>
+                    </div>
+                <?php endif; ?>
             </section>
 
             <section class="sign-in-card" id="sign-in" aria-labelledby="sign-in-heading">

@@ -537,6 +537,97 @@ WHERE ar.`acknowledgment_no` IS NOT NULL
 
 COMMIT;
 
+-- Barangay complaints filed with KP Form No. 7 (Office of the Lupong Tagapamayapa).
+-- Run once on an existing database (after add_complaint_reports.sql).
+-- The complainant uploads a valid ID or proof of residency, and a barangay
+-- worker verifies that the complainant currently lives in the barangay
+-- before the complaint is received, filed and given a Barangay Case No.
+
+CREATE TABLE IF NOT EXISTS `barangay_complaint` (
+  `complaint_id` int(11) NOT NULL AUTO_INCREMENT,
+  `reference_no` varchar(30) NOT NULL,
+  `case_no` varchar(30) DEFAULT NULL,
+  `resident_id` int(11) NOT NULL,
+  `complainants` text NOT NULL,
+  `respondents` text NOT NULL,
+  `respondent_address` varchar(255) DEFAULT NULL,
+  `complaint_for` varchar(255) NOT NULL,
+  `complaint_body` text NOT NULL,
+  `reliefs` text NOT NULL,
+  `id_type` varchar(80) NOT NULL,
+  `id_file_path` varchar(255) NOT NULL,
+  `id_file_mime` varchar(100) NOT NULL,
+  `id_file_original_name` varchar(255) NOT NULL,
+  `status` enum('Pending','Filed','Rejected','Settled','Dismissed','Referred') NOT NULL DEFAULT 'Pending',
+  `residency_status` enum('Pending','Verified','Not Verified') NOT NULL DEFAULT 'Pending',
+  `verification_checklist` text DEFAULT NULL,
+  `verification_remarks` text DEFAULT NULL,
+  `verified_by` int(11) DEFAULT NULL,
+  `verified_at` datetime DEFAULT NULL,
+  `received_at` datetime DEFAULT NULL,
+  `case_remarks` text DEFAULT NULL,
+  `closed_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`complaint_id`),
+  UNIQUE KEY `uq_barangay_complaint_reference` (`reference_no`),
+  UNIQUE KEY `uq_barangay_complaint_case_no` (`case_no`),
+  KEY `idx_barangay_complaint_resident` (`resident_id`, `created_at`),
+  KEY `idx_barangay_complaint_status` (`status`, `created_at`),
+  CONSTRAINT `fk_barangay_complaint_resident` FOREIGN KEY (`resident_id`) REFERENCES `resident_information` (`resident_id`),
+  CONSTRAINT `fk_barangay_complaint_verifier` FOREIGN KEY (`verified_by`) REFERENCES `user` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+-- Round 2: notifications, announcements, household tenure, ID address
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `notification` (
+  `notification_id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) NOT NULL,
+  `title` varchar(150) NOT NULL,
+  `body` varchar(500) DEFAULT NULL,
+  `link` varchar(255) DEFAULT NULL,
+  `category` varchar(40) NOT NULL DEFAULT 'General',
+  `is_read` tinyint(1) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`notification_id`),
+  KEY `idx_notification_user_read` (`user_id`, `is_read`, `created_at`),
+  CONSTRAINT `fk_notification_user` FOREIGN KEY (`user_id`) REFERENCES `user` (`user_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `announcement` (
+  `announcement_id` int(11) NOT NULL AUTO_INCREMENT,
+  `title` varchar(150) NOT NULL,
+  `body` text NOT NULL,
+  `category` enum('Announcement','Advisory','Reminder','Program Update') NOT NULL DEFAULT 'Announcement',
+  `is_public` tinyint(1) NOT NULL DEFAULT 1,
+  `posted_by` int(11) DEFAULT NULL,
+  `starts_at` date DEFAULT NULL,
+  `ends_at` date DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`announcement_id`),
+  KEY `idx_announcement_created` (`created_at`),
+  CONSTRAINT `fk_announcement_user` FOREIGN KEY (`posted_by`) REFERENCES `user` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+ALTER TABLE `household_record`
+  ADD COLUMN IF NOT EXISTS `tenure_status` enum('Owner','Tenant') DEFAULT NULL AFTER `barangay`,
+  ADD COLUMN IF NOT EXISTS `landlord_name` varchar(150) DEFAULT NULL AFTER `tenure_status`,
+  ADD COLUMN IF NOT EXISTS `landlord_contact` varchar(20) DEFAULT NULL AFTER `landlord_name`;
+
+ALTER TABLE `certificate_request`
+  ADD COLUMN IF NOT EXISTS `id_address` varchar(255) DEFAULT NULL AFTER `is_tenant`;
+
+-- Round 3: resident owner/tenant with landlord document
+ALTER TABLE `resident_information`
+  ADD COLUMN IF NOT EXISTS `tenure_status` enum('Owner','Tenant') DEFAULT NULL AFTER `move_in_date`,
+  ADD COLUMN IF NOT EXISTS `landlord_name` varchar(150) DEFAULT NULL AFTER `tenure_status`,
+  ADD COLUMN IF NOT EXISTS `landlord_contact` varchar(20) DEFAULT NULL AFTER `landlord_name`,
+  ADD COLUMN IF NOT EXISTS `landlord_doc_path` varchar(255) DEFAULT NULL AFTER `landlord_contact`,
+  ADD COLUMN IF NOT EXISTS `landlord_doc_mime` varchar(100) DEFAULT NULL AFTER `landlord_doc_path`,
+  ADD COLUMN IF NOT EXISTS `landlord_doc_name` varchar(255) DEFAULT NULL AFTER `landlord_doc_mime`;
+
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;

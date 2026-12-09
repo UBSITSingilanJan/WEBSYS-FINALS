@@ -289,13 +289,7 @@ unset($_SESSION['flash']);
 
                 <h3>Assistance Programs</h3>
 
-                <button
-                    type="button"
-                    class="add-program-btn"
-                    onclick="toggleAddForm()"
-                >
-                    + Add New Program
-                </button>
+                <button type="button" class="ui-btn add-program-btn" onclick="toggleAddForm()">Add New Program</button>
 
             </div>
 
@@ -350,7 +344,7 @@ unset($_SESSION['flash']);
 
                 <button
                     type="submit"
-                    class="save-program-btn"
+                    class="ui-btn save-program-btn"
                 >
                     Save Program
                 </button>
@@ -512,7 +506,7 @@ unset($_SESSION['flash']);
 
                                                 <button
                                                     type="submit"
-                                                    class="save-program-btn"
+                                                    class="ui-btn save-program-btn"
                                                 >
                                                     Save Changes
                                                 </button>
@@ -550,7 +544,7 @@ unset($_SESSION['flash']);
 
                                                 <button
                                                     type="submit"
-                                                    class="deactivate-btn"
+                                                    class="ui-btn ui-btn-sm ui-btn-outline ui-btn-danger deactivate-btn"
                                                     onclick="return confirm('Are you sure you want to deactivate this program?');"
                                                 >
                                                     Deactivate
@@ -566,7 +560,7 @@ unset($_SESSION['flash']);
 
                                                 <button
                                                     type="submit"
-                                                    class="activate-btn"
+                                                    class="ui-btn ui-btn-sm ui-btn-outline ui-btn-success activate-btn"
                                                 >
                                                     Activate
                                                 </button>
@@ -607,9 +601,6 @@ unset($_SESSION['flash']);
         </section>
 
 
-        <div class="footer">
-            Honeymoon Holyghost Barangay | Worker Management
-        </div>
 
     </main>
 

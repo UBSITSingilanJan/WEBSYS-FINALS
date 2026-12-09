@@ -22,6 +22,7 @@ require_once "../classes/applicant.php";
 require_once "../classes/program_manager.php";
 require_once "../classes/resident.php";
 require_once "../classes/resident_profile.php";
+require_once "../classes/notification.php";
 
 $applicantManager = new Applicant($pdo);
 $residentManager = new Resident($pdo);
@@ -55,7 +56,11 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
     foreach (['birthdate', 'housenumber', 'street', 'barangay', 'city', 'province', 'zipcode'] as $lockedField) {
         $profilePost[$lockedField] = (string)($row[$lockedField] ?? '');
     }
-    $profileResult = ResidentProfile::from_post($profilePost);
+    // Home ownership and landlord details are kept by barangay staff.
+    foreach (['residency_type', 'move_in_date', 'tenure_status', 'landlord_name', 'landlord_contact'] as $lockedField) {
+        $profilePost[$lockedField] = (string)($row[$lockedField] ?? '');
+    }
+    $profileResult = ResidentProfile::from_post($profilePost, true);
     $profileValues = array_merge($profilePost, $profileResult['data']);
     $aidType = is_string($_POST['aid_type'] ?? null) ? trim($_POST['aid_type']) : '';
     $uploadedFiles = [];
@@ -179,6 +184,9 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
             }
             throw $exception;
         }
+        $applicantName = trim($profile['firstname'] . ' ' . $profile['lastname']);
+        Notification::toRole($pdo, 'worker', 'New application: ' . $aidType, $applicantName . ' submitted a new application for assessment.', 'worker/manage_applications.php', 'Application');
+        Notification::toUser($pdo, $userId, 'Application submitted', 'Your ' . $aidType . ' application was received. Barangay staff will review your documents.', 'resident/index.php', 'Application');
 
         header("Location: ../resident/index.php");
         exit();
@@ -186,30 +194,33 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="en" class="resident-application-document">
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Apply for Financial Aid</title>
-    <link rel="stylesheet" href="../theme.css">
-    <link rel="stylesheet" href="application_style.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
+    <link rel="stylesheet" href="application_style.css?v=<?= (int)filemtime(__DIR__ . '/application_style.css') ?>">
 </head>
-<body class="resident-form-body">
-<main class="resident-form-page">
-    <header class="resident-form-header">
-        <p class="resident-form-kicker">Honeymoon Holyghost Barangay</p>
-        <h1>Resident Profile and Aid Application</h1>
-        <p>Review and complete your resident profile, then submit your financial assistance request.</p>
-    </header>
+<body>
+<div class="dashboard">
+<?php $residentBase = '../resident/'; $activePage = 'application'; require __DIR__ . '/../resident/sidebar.php'; ?>
+<main class="main-content application-page">
+    <div class="topbar">
+        <div>
+            <h2>Apply for Financial Aid</h2>
+            <p class="page-subtitle">Confirm your details, choose a program and upload its required documents. You will get a reference number after you submit.</p>
+        </div>
+    </div>
 
     <?php if ($uploadError !== null): ?>
-        <p class="application-error" role="alert"><?= htmlspecialchars($uploadError, ENT_QUOTES, 'UTF-8') ?></p>
+        <p class="ui-alert ui-alert-error" role="alert"><?= htmlspecialchars($uploadError, ENT_QUOTES, 'UTF-8') ?></p>
     <?php elseif ($requestedProgram !== '' && isset($appliedProgramLookup[$requestedProgram])): ?>
-        <p class="application-error" role="status">You have already applied for <?= htmlspecialchars($requestedProgram, ENT_QUOTES, 'UTF-8') ?>. You cannot apply for the same program twice.</p>
+        <p class="ui-alert ui-alert-warning" role="status">You have already applied for <?= htmlspecialchars($requestedProgram, ENT_QUOTES, 'UTF-8') ?>. You cannot apply for the same program twice.</p>
     <?php endif; ?>
 
     <?php if (!$isAidEligible): ?>
-        <p class="application-error" role="status">
+        <p class="ui-alert ui-alert-warning" role="status">
             <?php if ($eligibilityDate === null): ?>
                 Your move-in date is not recorded. Contact the barangay office to update your resident record before applying.
             <?php else: ?>
@@ -217,19 +228,16 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
             <?php endif; ?>
         </p>
     <?php else: ?>
-        <p class="application-help" role="status">
+        <p class="ui-alert ui-alert-success">
             You meet the six-month residency requirement and are eligible to apply for aid.
         </p>
     <?php endif; ?>
 
     <form class="resident-form-card" method="post" enctype="multipart/form-data">
-        <section class="application-form-section" aria-labelledby="account-heading">
-            <h4 id="account-heading">Resident Account</h4>
-            <p class="application-help">
-                Signed in as <?= htmlspecialchars($row['account_email'] ?? '', ENT_QUOTES, 'UTF-8') ?>.
-                Your resident details below are saved to your profile when you submit this application.
-            </p>
-        </section>
+        <p class="application-help">
+            Signed in as <?= htmlspecialchars($row['account_email'] ?? '', ENT_QUOTES, 'UTF-8') ?>.
+            Fill in your education, health and family details below. They are used to assess this application.
+        </p>
 
         <?php $requireAidProfileFields = true; ?>
         <?php $lockResidentProfileFields = true; ?>
@@ -259,12 +267,13 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
             </div>
         </section>
 
-        <div class="application-actions">
-            <a class="btn-secondary" href="../resident/index.php">Cancel</a>
-            <button class="btn-primary" type="submit" name="apply_btn" <?= empty($activePrograms) || !$isAidEligible ? 'disabled' : '' ?>>Submit Application</button>
+        <div class="form-actions">
+            <a class="ui-btn ui-btn-outline" href="../resident/index.php">Cancel</a>
+            <button class="ui-btn" type="submit" name="apply_btn" <?= empty($activePrograms) || !$isAidEligible ? 'disabled' : '' ?>>Submit Application</button>
         </div>
     </form>
 </main>
+</div>
 <script>
 (function () {
     const select = document.getElementById('aidTypeSelect');

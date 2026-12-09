@@ -16,6 +16,8 @@ require_once "../dbconn.php";
 require_once "../classes/application_manager.php";
 require_once "../classes/resident.php";
 require_once "../classes/resident_profile.php";
+require_once "../classes/notification.php";
+require_once "../classes/budget_monitor.php";
 
 $manager = new ApplicationManager($pdo);
 $residentManager = new Resident($pdo);
@@ -32,6 +34,14 @@ function e($value) {
 
 function redirect_page($openApplicantId = null) {
 
+    $returnTo = $_POST['return_to'] ?? '';
+    $postedApplicantId = filter_var($_POST['applicant_id'] ?? null, FILTER_VALIDATE_INT);
+
+    if ($returnTo === 'view' && $postedApplicantId && $postedApplicantId > 0) {
+        header("Location: application_view.php?id=" . (int)$postedApplicantId);
+        exit();
+    }
+
     $search = trim($_POST['q'] ?? $_GET['q'] ?? "");
     $params = [];
 
@@ -39,8 +49,13 @@ function redirect_page($openApplicantId = null) {
         $params['q'] = $search;
     }
 
+    if ($returnTo === 'link') {
+        $params['view'] = 'link';
+    }
+
     if ($openApplicantId !== null && $openApplicantId > 0) {
-        $params['edit'] = $openApplicantId;
+        header("Location: application_view.php?id=" . (int)$openApplicantId);
+        exit();
     }
 
     $query = !empty($params)
@@ -98,6 +113,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($manager->update_status($applicant_id, $status)) {
                 $_SESSION['flash'] = "Application status updated successfully.";
+                $statusMessages = [
+                    'Approved' => 'Your financial aid application was approved. Watch for the release schedule.',
+                    'Rejected' => 'Your financial aid application was not approved. See the remarks or visit the barangay hall for details.',
+                    'Pending' => 'Your financial aid application is back under review.',
+                ];
+                Notification::toApplicant($pdo, (int)$applicant_id, 'Application ' . $status, $statusMessages[$status]);
             } else {
                 $_SESSION['flash'] = "Unable to update application status.";
             }
@@ -122,6 +143,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         $_SESSION['flash'] = $result['message'];
+        if (!empty($result['success'])) {
+            Notification::toApplicant($pdo, (int)$applicant_id, 'Assistance released',
+                sprintf('PHP %s was recorded as released to you on %s.', number_format((float)$amount, 2), $release_date), 'Distribution');
+            BudgetMonitor::alertAfterRelease($pdo, (int)$applicant_id);
+        }
 
         
         redirect_page($applicant_id);
@@ -155,6 +181,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             $_SESSION['flash'] = $result['message'];
+            if (!empty($result['success'])) {
+                Notification::toApplicant($pdo, (int)$applicant_id, 'Release details updated',
+                    sprintf('Your assistance release was updated: PHP %s on %s.', number_format((float)$amount, 2), $release_date), 'Distribution');
+                BudgetMonitor::alertAfterRelease($pdo, (int)$applicant_id);
+            }
         }
 
         
@@ -169,161 +200,203 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $search = trim($_GET['q'] ?? "");
 
-$openApplicantId = filter_var(
-    $_GET['edit'] ?? null,
-    FILTER_VALIDATE_INT
-);
+// Older links (for example from Beneficiaries) open the application detail page.
+$legacyEditId = filter_var($_GET['edit'] ?? null, FILTER_VALIDATE_INT);
+if ($legacyEditId && $legacyEditId > 0) {
+    header("Location: application_view.php?id=" . (int)$legacyEditId);
+    exit();
+}
+
+$view = $_GET['view'] ?? 'list';
+if (!in_array($view, ['list', 'link', 'releases'], true)) {
+    $view = 'list';
+}
+$statusFilter = $_GET['status'] ?? 'All';
+if (!in_array($statusFilter, ['All', 'Pending', 'Approved', 'Rejected'], true)) {
+    $statusFilter = 'All';
+}
 
 $applicants = $manager->fetch_applications($search);
 $unlinkedApplications = array_values(array_filter($applicants, function ($applicant) {
     return empty($applicant['resident_id']);
 }));
-$residentRecords = $unlinkedApplications
+$residentRecords = ($view === 'link' && $unlinkedApplications)
     ? $residentManager->fetch_data()
     : [];
 $applicationDocuments = $manager->fetch_application_documents(
     array_column($applicants, 'applicant_id')
 );
-$releases = $manager->fetch_recent_releases();
+$releases = $view === 'releases' ? $manager->fetch_recent_releases() : [];
 $counts = $manager->count_applications();
+
+$visibleApplicants = $statusFilter === 'All'
+    ? $applicants
+    : array_values(array_filter($applicants, function ($applicant) use ($statusFilter) {
+        return $applicant['status'] === $statusFilter;
+    }));
 
 $flash = $_SESSION['flash'] ?? "";
 unset($_SESSION['flash']);
 
-?>
+function list_url(array $overrides = []) {
+    global $search, $statusFilter, $view;
+    $params = array_merge(
+        ['view' => $view, 'status' => $statusFilter, 'q' => $search],
+        $overrides
+    );
+    $params = array_filter($params, function ($value, $key) {
+        return !($value === '' || ($key === 'view' && $value === 'list') || ($key === 'status' && $value === 'All'));
+    }, ARRAY_FILTER_USE_BOTH);
+    return 'manage_applications.php' . ($params ? '?' . http_build_query($params) : '');
+}
 
+?>
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Manage Applications</title>
-
-    
-    <link rel="stylesheet" href="../theme.css">
-    <link
-        rel="stylesheet"
-        href="manage_applications.css?v=<?php echo filemtime(__DIR__ . '/manage_applications.css'); ?>"
-    >
-
+    <link rel="stylesheet" href="../theme.css?v=<?php echo (int)filemtime(__DIR__ . '/../theme.css'); ?>">
+    <link rel="stylesheet" href="manage_applications.css?v=<?php echo filemtime(__DIR__ . '/manage_applications.css'); ?>">
 </head>
-
 <body>
-
 <div class="dashboard">
 
     <?php $activePage = 'applications'; require __DIR__ . '/sidebar.php'; ?>
 
-    
     <main class="main-content">
 
         <div class="topbar">
-
             <div>
-
                 <h2>Manage Applications</h2>
-
-                <p class="page-subtitle">
-                    Review applications and record financial assistance.
-                </p>
-
+                <p class="page-subtitle">Review applications, then open one to assess, update its status or record assistance.</p>
             </div>
-
         </div>
 
-
-        
         <?php if ($flash !== "") { ?>
-
-            <div class="alert-message" role="status">
-                <?php echo e($flash); ?>
-            </div>
-
+            <div class="alert-message" role="status"><?php echo e($flash); ?></div>
         <?php } ?>
 
-
-        
         <div class="stats-container worker-stats">
-
-            <div class="stat-card">
-                <p>Total Applicants</p>
-                <h1><?php echo (int)($counts['total'] ?? 0); ?></h1>
-            </div>
-
-            <div class="stat-card">
-                <p>Pending Applications</p>
-                <h1><?php echo (int)($counts['pending'] ?? 0); ?></h1>
-            </div>
-
-            <div class="stat-card">
-                <p>Approved Applications</p>
-                <h1><?php echo (int)($counts['approved'] ?? 0); ?></h1>
-            </div>
-
-            <div class="stat-card">
-                <p>Rejected Applications</p>
-                <h1><?php echo (int)($counts['rejected'] ?? 0); ?></h1>
-            </div>
-
+            <div class="stat-card"><p>Total Applicants</p><h1><?php echo (int)($counts['total'] ?? 0); ?></h1></div>
+            <div class="stat-card"><p>Pending</p><h1><?php echo (int)($counts['pending'] ?? 0); ?></h1></div>
+            <div class="stat-card"><p>Approved</p><h1><?php echo (int)($counts['approved'] ?? 0); ?></h1></div>
+            <div class="stat-card"><p>Rejected</p><h1><?php echo (int)($counts['rejected'] ?? 0); ?></h1></div>
         </div>
 
+        <nav class="page-tabs" aria-label="Application sections">
+            <a href="manage_applications.php" class="<?php echo $view === 'list' ? 'is-active' : ''; ?>"><i data-icon="clipboard"></i>Applications <span class="tab-count"><?php echo (int)($counts['total'] ?? 0); ?></span></a>
+            <a href="manage_applications.php?view=link" class="<?php echo $view === 'link' ? 'is-active' : ''; ?>"><i data-icon="link"></i>Link to Resident <span class="tab-count"><?php echo count($unlinkedApplications); ?></span></a>
+            <a href="manage_applications.php?view=releases" class="<?php echo $view === 'releases' ? 'is-active' : ''; ?>"><i data-icon="money"></i>Recent Releases</a>
+        </nav>
 
-        
+        <?php if ($view === 'list') { ?>
         <section class="panel application-panel">
-
             <div class="panel-header">
-
                 <h3>Applicant Records</h3>
-
+                <span class="muted"><?php echo count($visibleApplicants); ?> shown</span>
             </div>
 
+            <div class="toolbar">
+                <form method="GET" class="search-form">
+                    <?php if ($statusFilter !== 'All') { ?><input type="hidden" name="status" value="<?php echo e($statusFilter); ?>"><?php } ?>
+                    <input type="search" name="q" class="search-input" placeholder="Search name, reference no. or program…" value="<?php echo e($search); ?>">
+                    <button type="submit" class="search-btn">Search</button>
+                    <?php if ($search !== "") { ?>
+                        <a href="<?php echo e(list_url(['q' => ''])); ?>" class="search-clear">Clear</a>
+                    <?php } ?>
+                </form>
+                <div class="chip-group" role="group" aria-label="Filter by status">
+                    <?php foreach (['All' => 'total', 'Pending' => 'pending', 'Approved' => 'approved', 'Rejected' => 'rejected'] as $label => $countKey) { ?>
+                        <a class="chip<?php echo $statusFilter === $label ? ' is-active' : ''; ?>" href="<?php echo e(list_url(['status' => $label])); ?>">
+                            <?php echo e($label); ?> <span><?php echo (int)($counts[$countKey] ?? 0); ?></span>
+                        </a>
+                    <?php } ?>
+                </div>
+            </div>
 
-            
-            <form method="GET" class="search-form">
+            <div class="table-wrapper compact">
+                <table class="applicant-table">
+                    <colgroup>
+                        <col style="width: 26%">
+                        <col style="width: 17%">
+                        <col style="width: 12%">
+                        <col style="width: 15%">
+                        <col style="width: 8%">
+                        <col style="width: 10%">
+                        <col style="width: 12%">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th scope="col">Applicant</th>
+                            <th scope="col">Program</th>
+                            <th scope="col">Applied</th>
+                            <th scope="col">Residency</th>
+                            <th scope="col">Docs</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($visibleApplicants as $applicant) { ?>
+                        <?php
+                        $documents = $applicationDocuments[(int)$applicant['applicant_id']] ?? [];
+                        $eligibilityDate = ResidentProfile::aid_eligibility_date($applicant['move_in_date'] ?? null);
+                        $isFullResident = $eligibilityDate !== null && $eligibilityDate <= new DateTimeImmutable('today');
+                        $fullName = trim(preg_replace('/\s+/', ' ', $applicant['firstname'] . ' ' . $applicant['middlename'] . ' ' . $applicant['lastname']));
+                        $applicationDate = $applicant['application_date'] ?? '';
+                        ?>
+                        <tr>
+                            <td>
+                                <span class="cell-main"><a href="application_view.php?id=<?php echo (int)$applicant['applicant_id']; ?>"><?php echo e($fullName); ?></a></span>
+                                <span class="cell-sub"><?php echo e($applicant['reference_no'] ?? ('#' . $applicant['applicant_id'])); ?><?php if (empty($applicant['resident_id'])) { ?> · <span style="color: var(--danger)">Not linked</span><?php } ?></span>
+                            </td>
+                            <td><span class="benefit-badge"><?php echo e($applicant['aid_type']); ?></span></td>
+                            <td><?php echo $applicationDate !== '' ? e(date('M j, Y', strtotime($applicationDate))) : '—'; ?></td>
+                            <td>
+                                <?php if ($eligibilityDate === null) { ?>
+                                    <span class="muted">No move-in date</span>
+                                <?php } elseif ($isFullResident) { ?>
+                                    Full resident
+                                <?php } else { ?>
+                                    Under assessment
+                                    <span class="cell-sub">Eligible <?php echo e($eligibilityDate->format('M j, Y')); ?></span>
+                                <?php } ?>
+                            </td>
+                            <td class="col-num"><?php echo count($documents); ?></td>
+                            <td><span class="status-badge status-<?php echo e(strtolower($applicant['status'])); ?>"><?php echo e($applicant['status']); ?></span></td>
+                            <td class="col-actions">
+                                <div class="table-actions">
+                                    <a class="ui-btn ui-btn-sm" href="application_view.php?id=<?php echo (int)$applicant['applicant_id']; ?>">Manage</a>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php } ?>
+                    <?php if (empty($visibleApplicants)) { ?>
+                        <tr><td colspan="7" class="empty-message"><?php echo $search !== '' ? 'No applicants match your search.' : 'No applicants found.'; ?></td></tr>
+                    <?php } ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <?php } ?>
 
-                <input
-                    type="text"
-                    name="q"
-                    class="search-input"
-                    placeholder="Search applicant or program..."
-                    value="<?php echo e($search); ?>"
-                >
-
-                <button type="submit" class="search-btn">
-                    Search
-                </button>
-
-                <?php if ($search !== "") { ?>
-
-                    <a href="manage_applications.php" class="search-clear">
-                        Clear Search
-                    </a>
-
-                <?php } ?>
-
-            </form>
-
+        <?php if ($view === 'link') { ?>
+        <section class="panel">
+            <div class="panel-header"><h3>Link an Application to a Resident Profile</h3></div>
             <?php if ($unlinkedApplications) { ?>
+                <p class="muted" style="margin-bottom: 12px">These applications were filed without a resident profile. Link each one to the matching resident so aid history stays complete.</p>
                 <form method="post" class="resident-link-form">
                     <input type="hidden" name="action" value="link_resident">
-                    <input type="hidden" name="q" value="<?php echo e($search); ?>">
+                    <input type="hidden" name="return_to" value="link">
                     <label>
                         Unlinked application
                         <select name="applicant_id" required>
                             <option value="">Select application</option>
                             <?php foreach ($unlinkedApplications as $unlinkedApplication) { ?>
                                 <option value="<?php echo e($unlinkedApplication['applicant_id']); ?>">
-                                    #<?php echo e($unlinkedApplication['applicant_id']); ?> —
-                                    <?php echo e(trim(
-                                        $unlinkedApplication['firstname'] . " " .
-                                        $unlinkedApplication['middlename'] . " " .
-                                        $unlinkedApplication['lastname']
-                                    )); ?>
-                                    (<?php echo e($unlinkedApplication['aid_type']); ?>)
+                                    <?php echo e(($unlinkedApplication['reference_no'] ?: '#' . $unlinkedApplication['applicant_id']) . ' — ' . trim($unlinkedApplication['firstname'] . ' ' . $unlinkedApplication['lastname']) . ' (' . $unlinkedApplication['aid_type'] . ')'); ?>
                                 </option>
                             <?php } ?>
                         </select>
@@ -334,630 +407,54 @@ unset($_SESSION['flash']);
                             <option value="">Select resident</option>
                             <?php foreach ($residentRecords as $residentRecord) { ?>
                                 <option value="<?php echo e($residentRecord['resident_id']); ?>">
-                                    #<?php echo e($residentRecord['resident_id']); ?> —
-                                    <?php echo e(trim(
-                                        ($residentRecord['firstname'] ?? '') . " " .
-                                        ($residentRecord['middlename'] ?? '') . " " .
-                                        ($residentRecord['lastname'] ?? '')
-                                    )); ?>
-                                    <?php if (!empty($residentRecord['contact'])) { ?>
-                                        — <?php echo e($residentRecord['contact']); ?>
-                                    <?php } ?>
-                                    <?php if (!empty($residentRecord['address'])) { ?>
-                                        — <?php echo e($residentRecord['address']); ?>
-                                    <?php } ?>
+                                    <?php echo e('#' . $residentRecord['resident_id'] . ' — ' . trim(($residentRecord['firstname'] ?? '') . ' ' . ($residentRecord['lastname'] ?? '')) . (!empty($residentRecord['contact']) ? ' — ' . $residentRecord['contact'] : '')); ?>
                                 </option>
                             <?php } ?>
                         </select>
                     </label>
                     <button type="submit">Link Application</button>
                 </form>
+            <?php } else { ?>
+                <p class="empty-message">All applications are linked to a resident profile.</p>
             <?php } ?>
-
-            <div class="table-wrapper">
-
-                <table class="applicant-table management-table">
-
-                    <colgroup>
-                        <col style="width: 11%">
-                        <col style="width: 9%">
-                        <col style="width: 12%">
-                        <col style="width: 13%">
-                        <col style="width: 8%">
-                        <col style="width: 7%">
-                        <col style="width: 9%">
-                        <col style="width: 9%">
-                        <col style="width: 8%">
-                        <col style="width: 7%">
-                        <col style="width: 7%">
-                    </colgroup>
-
-                    <thead>
-
-                        <tr>
-
-                            <th scope="col">Applicant</th>
-                            <th scope="col">Application Date</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Residency Assessment</th>
-                            <th scope="col">Program</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Submitted Documents</th>
-                            <th scope="col">Previous Requests</th>
-                            <th scope="col">Other Pending / Approved Aid</th>
-                            <th scope="col">Update Status</th>
-                            <th scope="col">Record Assistance</th>
-
-                        </tr>
-
-                    </thead>
-
-
-                    <tbody>
-
-                        <?php if (!empty($applicants)) { ?>
-
-                            <?php foreach ($applicants as $applicant) { ?>
-
-                                <?php
-
-                                $hasRelease = !empty(
-                                    $applicant['latest_release_id']
-                                );
-
-                                $statusClass = strtolower(
-                                    $applicant['status']
-                                );
-
-                                $previousRequests = [];
-                                if (!empty($applicant['previous_requests'])) {
-                                    foreach (explode('||', $applicant['previous_requests']) as $request) {
-                                        $requestParts = explode('::', $request, 2);
-                                        if (count($requestParts) === 2) {
-                                            $previousRequests[] = [
-                                                'aid_type' => $requestParts[0],
-                                                'status' => $requestParts[1],
-                                            ];
-                                        }
-                                    }
-                                }
-
-                                $documents = $applicationDocuments[(int)$applicant['applicant_id']] ?? [];
-                                $eligibilityDate = ResidentProfile::aid_eligibility_date($applicant['move_in_date'] ?? null);
-                                $isFullResident = $eligibilityDate !== null && $eligibilityDate <= new DateTimeImmutable('today');
-
-                                $releaseDate = $hasRelease
-                                    ? $applicant['latest_release_date']
-                                    : date('Y-m-d');
-
-                                ?>
-
-                                <tr>
-
-                                    
-                                    <td data-label="Applicant">
-
-                                        <strong>
-                                            <?php if (!empty($applicant['resident_id'])) { ?>
-                                                <a href="resident_management.php?edit=<?php echo urlencode((string)$applicant['resident_id']); ?>">
-                                            <?php } ?>
-                                            <?php
-                                            echo e(trim(
-                                                $applicant['firstname'] . " " .
-                                                $applicant['middlename'] . " " .
-                                                $applicant['lastname']
-                                            ));
-                                            ?>
-                                            <?php if (!empty($applicant['resident_id'])) { ?>
-                                                </a>
-                                                <small>Resident #<?php echo e($applicant['resident_id']); ?></small>
-                                            <?php } else { ?>
-                                                <small>Resident profile not linked</small>
-                                            <?php } ?>
-                                        </strong>
-                                        <small>Ref: <?php echo e($applicant['reference_no'] ?? ('#' . $applicant['applicant_id'])); ?></small>
-
-                                    </td>
-
-                                    <td data-label="Application Date">
-                                        <?php
-                                        $applicationDate = $applicant['application_date'] ?? '';
-                                        echo $applicationDate !== ''
-                                            ? e(date('M j, Y', strtotime($applicationDate)))
-                                            : 'N/A';
-                                        ?>
-                                    </td>
-
-
-                                    
-                                    <td data-label="Email">
-
-                                        <?php echo e($applicant['email']); ?>
-
-                                    </td>
-
-                                    <td data-label="Residency Assessment">
-                                        <?php if ($eligibilityDate === null) { ?>
-                                            Move-in date not recorded
-                                        <?php } elseif ($isFullResident) { ?>
-                                            Full resident
-                                            <small>Since <?php echo e($eligibilityDate->format('M j, Y')); ?></small>
-                                        <?php } else { ?>
-                                            Under assessment
-                                            <small>Eligible <?php echo e($eligibilityDate->format('M j, Y')); ?></small>
-                                        <?php } ?>
-                                    </td>
-
-
-                                    
-                                    <td data-label="Program">
-
-                                        <span class="benefit-badge">
-
-                                            <?php echo e($applicant['aid_type']); ?>
-
-                                        </span>
-
-                                    </td>
-
-
-                                    
-                                    <td data-label="Status">
-
-                                        <span class="status-badge status-<?php echo e($statusClass); ?>">
-
-                                            <?php echo e($applicant['status']); ?>
-
-                                        </span>
-
-                                    </td>
-
-
-                                    
-                                    <td data-label="Submitted Documents">
-
-                                        <?php if (!empty($documents)) { ?>
-
-                                            <details class="application-documents">
-
-                                                <summary>View documents (<?php echo count($documents); ?>)</summary>
-
-                                                <ul>
-                                                    <?php foreach ($documents as $document) { ?>
-                                                        <li>
-                                                            <a
-                                                                href="view_application_document.php?applicant_id=<?php echo (int)$applicant['applicant_id']; ?><?php if ($document['document_id'] !== null) { ?>&amp;document_id=<?php echo (int)$document['document_id']; ?><?php } else { ?>&amp;legacy_index=<?php echo (int)$document['legacy_index']; ?><?php } ?>"
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                            >
-                                                                <?php echo e($document['requirement_label'] ?? 'Supporting Document'); ?> — <?php echo e($document['filename']); ?>
-                                                            </a>
-                                                        </li>
-                                                    <?php } ?>
-                                                </ul>
-
-                                            </details>
-
-                                        <?php } else { ?>
-
-                                            <span class="history-empty">No documents</span>
-
-                                        <?php } ?>
-
-                                    </td>
-
-
-                                    
-                                    <td data-label="Previous Requests">
-
-                                        <?php if (!empty($previousRequests)) { ?>
-
-                                            <details class="beneficiary-history">
-
-                                                <summary>
-                                                    View history
-                                                    (<?php echo (int)$applicant['previous_request_count']; ?>)
-                                                </summary>
-
-                                                <ul>
-                                                    <?php foreach ($previousRequests as $request) { ?>
-                                                        <?php $historyStatusClass = strtolower($request['status']); ?>
-                                                        <li>
-                                                            <?php echo e($request['aid_type']); ?>
-                                                            <span class="status-badge status-<?php echo e($historyStatusClass); ?>">
-                                                                <?php echo e($request['status']); ?>
-                                                            </span>
-                                                        </li>
-                                                    <?php } ?>
-                                                </ul>
-
-                                            </details>
-
-                                        <?php } else { ?>
-
-                                            <span class="history-empty">No previous requests</span>
-
-                                        <?php } ?>
-
-                                    </td>
-
-
-                                    
-                                    <td data-label="Other Pending / Approved Aid">
-
-                                        <?php if ((int)$applicant['other_active_aid_count'] > 0) { ?>
-
-                                            <span class="active-aid-indicator">
-                                                Yes
-                                                (<?php echo (int)$applicant['other_active_aid_count']; ?>)
-                                            </span>
-
-                                        <?php } else { ?>
-
-                                            <span class="history-empty">No</span>
-
-                                        <?php } ?>
-
-                                    </td>
-
-
-                                    
-                                    
-                                    <td data-label="Update Status">
-
-                                        <form method="POST" class="action-form">
-
-                                            <input
-                                                type="hidden"
-                                                name="action"
-                                                value="update_status"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="applicant_id"
-                                                value="<?php echo (int)$applicant['applicant_id']; ?>"
-                                            >
-
-                                            <input
-                                                type="hidden"
-                                                name="q"
-                                                value="<?php echo e($search); ?>"
-                                            >
-                                            <select
-                                                name="status"
-                                                class="form-control status-select"
-                                                aria-label="Update status for <?php echo e(trim($applicant['firstname'] . ' ' . $applicant['lastname'])); ?>"
-                                                required
-                                            >
-
-                                                <option
-                                                    value="Pending"
-                                                    <?php echo $applicant['status'] === "Pending" ? "selected" : ""; ?>
-                                                >
-                                                    Pending
-                                                </option>
-
-                                                <option
-                                                    value="Approved"
-                                                    <?php echo $applicant['status'] === "Approved" ? "selected" : ""; ?>
-                                                >
-                                                    Approved
-                                                </option>
-
-                                                <option
-                                                    value="Rejected"
-                                                    <?php echo $applicant['status'] === "Rejected" ? "selected" : ""; ?>
-                                                >
-                                                    Rejected
-                                                </option>
-
-                                            </select>
-
-
-                                            <button
-                                                type="submit"
-                                                class="small-action-btn"
-                                            >
-                                                Save
-                                            </button>
-
-                                        </form>
-                                        <a class="small-action-btn" href="assess_application.php?id=<?php echo (int)$applicant['applicant_id']; ?>">Assess / Verify</a>
-
-                                    </td>
-
-
-                                    
-                                    <td class="release-details" data-label="Record Assistance">
-
-                                        <?php if ($applicant['status'] === "Approved") { ?>
-
-                                            <details
-                                                <?php
-                                                echo (
-                                                    (int)$openApplicantId ===
-                                                    (int)$applicant['applicant_id']
-                                                ) ? "open" : "";
-                                                ?>
-                                            >
-
-                                                <summary class="release-toggle">
-
-                                                    <?php
-                                                    echo $hasRelease
-                                                        ? "Edit Release"
-                                                        : "Add Release";
-                                                    ?>
-
-                                                </summary>
-
-
-                                                <form
-                                                    method="POST"
-                                                    class="release-form"
-                                                >
-
-                                                    
-                                                    <input
-                                                        type="hidden"
-                                                        name="action"
-                                                        value="<?php echo $hasRelease ? 'update_release' : 'record_release'; ?>"
-                                                    >
-
-
-                                                    
-                                                    <input
-                                                        type="hidden"
-                                                        name="applicant_id"
-                                                        value="<?php echo (int)$applicant['applicant_id']; ?>"
-                                                    >
-
-
-                                                    
-                                                    <?php if ($hasRelease) { ?>
-
-                                                        <input
-                                                            type="hidden"
-                                                            name="release_id"
-                                                            value="<?php echo (int)$applicant['latest_release_id']; ?>"
-                                                        >
-
-                                                    <?php } ?>
-
-
-                                                    
-                                                    <input
-                                                        type="hidden"
-                                                        name="q"
-                                                        value="<?php echo e($search); ?>"
-                                                    >
-
-                                                    
-                                                    <label>Amount (₱)</label>
-
-                                                    <input
-                                                        type="number"
-                                                        name="amount"
-                                                        aria-label="Release amount for <?php echo e(trim($applicant['firstname'] . ' ' . $applicant['lastname'])); ?>"
-                                                        min="0.01"
-                                                        max="99999999.99"
-                                                        step="0.01"
-                                                        placeholder="Enter amount"
-                                                        value="<?php
-                                                            echo $hasRelease
-                                                                ? e($applicant['latest_release_amount'])
-                                                                : "";
-                                                        ?>"
-                                                        required
-                                                    >
-
-
-                                                    
-                                                    <label>Release Date</label>
-
-                                                    <input
-                                                        type="date"
-                                                        name="release_date"
-                                                        aria-label="Release date for <?php echo e(trim($applicant['firstname'] . ' ' . $applicant['lastname'])); ?>"
-                                                        value="<?php echo e($releaseDate); ?>"
-                                                        required
-                                                    >
-
-
-                                                    
-                                                    <label>Remarks</label>
-
-                                                    <textarea
-                                                        name="remarks"
-                                                        aria-label="Release remarks for <?php echo e(trim($applicant['firstname'] . ' ' . $applicant['lastname'])); ?>"
-                                                        rows="2"
-                                                        maxlength="255"
-                                                        placeholder="Optional remarks"
-                                                    ><?php
-                                                        echo $hasRelease
-                                                            ? e($applicant['latest_release_remarks'])
-                                                            : "";
-                                                    ?></textarea>
-
-
-                                                    
-                                                    <button
-                                                        type="submit"
-                                                        class="release-submit"
-                                                    >
-
-                                                        <?php
-                                                        echo $hasRelease
-                                                            ? "Save Changes"
-                                                            : "Save Release";
-                                                        ?>
-
-                                                    </button>
-
-                                                </form>
-
-                                            </details>
-
-                                        <?php } else { ?>
-
-                                            <span class="not-approved">
-                                                Approve first
-                                            </span>
-
-                                        <?php } ?>
-
-                                    </td>
-
-                                </tr>
-
-                            <?php } ?>
-
-                        <?php } else { ?>
-
-                            <tr>
-
-                                <td colspan="11" class="empty-message">
-                                    No applicants found.
-                                </td>
-
-                            </tr>
-
-                        <?php } ?>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
         </section>
+        <?php } ?>
 
-
-        
+        <?php if ($view === 'releases') { ?>
         <section class="panel release-history-panel">
-
-            <div class="panel-header">
-
-                <h3>Recent Assistance Releases</h3>
-
-            </div>
-
-
-            <div class="table-wrapper">
-
+            <div class="panel-header"><h3>Recent Assistance Releases</h3></div>
+            <div class="table-wrapper compact">
                 <table class="applicant-table">
-
                     <thead>
-
                         <tr>
-
-                            <th>Applicant</th>
-                            <th>Program</th>
-                            <th>Amount Released</th>
+                            <th>Beneficiary</th>
+                            <th class="col-num">Amount</th>
                             <th>Release Date</th>
                             <th>Remarks</th>
-
                         </tr>
-
                     </thead>
-
-
                     <tbody>
-
-                        <?php if (!empty($releases)) { ?>
-
-                            <?php foreach ($releases as $release) { ?>
-
-                                <tr>
-
-                                    <td>
-
-                                        <?php
-
-                                        echo e(
-                                            $release['firstname'] . " " .
-                                            $release['lastname']
-                                        );
-
-                                        ?>
-
-                                    </td>
-
-
-                                    <td>
-
-                                        <?php echo e($release['aid_type']); ?>
-
-                                    </td>
-
-
-                                    <td class="amount-cell">
-
-                                        ₱<?php echo number_format(
-                                            (float)$release['amount'],
-                                            2
-                                        ); ?>
-
-                                    </td>
-
-
-                                    <td>
-
-                                        <?php echo e($release['release_date']); ?>
-
-                                    </td>
-
-
-                                    <td>
-
-                                        <?php
-
-                                        echo e(
-                                            $release['remarks'] ?: "—"
-                                        );
-
-                                        ?>
-
-                                    </td>
-
-                                </tr>
-
-                            <?php } ?>
-
-                        <?php } else { ?>
-
-                            <tr>
-
-                                <td colspan="5" class="empty-message">
-
-                                    No assistance releases recorded yet.
-
-                                </td>
-
-                            </tr>
-
-                        <?php } ?>
-
+                    <?php foreach ($releases as $release) { ?>
+                        <tr>
+                            <td>
+                                <span class="cell-main"><?php echo e($release['firstname'] . " " . $release['lastname']); ?></span>
+                                <span class="cell-sub"><?php echo e($release['aid_type']); ?></span>
+                            </td>
+                            <td class="amount-cell col-num">₱<?php echo number_format((float)$release['amount'], 2); ?></td>
+                            <td><?php echo e(date('M j, Y', strtotime($release['release_date']))); ?></td>
+                            <td><?php echo e($release['remarks'] ?: "—"); ?></td>
+                        </tr>
+                    <?php } ?>
+                    <?php if (empty($releases)) { ?>
+                        <tr><td colspan="4" class="empty-message">No assistance releases recorded yet.</td></tr>
+                    <?php } ?>
                     </tbody>
-
                 </table>
-
             </div>
-
         </section>
-
-
-        
-        <div class="footer">
-
-            Honeymoon Holyghost Barangay | Worker Management
-
-        </div>
+        <?php } ?>
 
     </main>
-
 </div>
-
 </body>
 </html>

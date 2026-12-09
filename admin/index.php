@@ -28,6 +28,7 @@
     <title>Admin Dashboard</title>
     <link rel="stylesheet" href="../theme.css">
     <script src="sidebar.js" defer></script>
+	<script src="../assets/ui.js" defer></script>
 </head>
 
 <body>
@@ -48,12 +49,13 @@
     </aside>
 
     <main class="main-content">
-        <div class="topbar">
-
+<div class="topbar">
+        <div>
             <h2>Admin Dashboard</h2>
-            <a href="add_worker.php" class="search-clear">+ Add Worker</a>
-
+            <p class="page-subtitle">Manage barangay worker accounts and their positions.</p>
         </div>
+        <div class="topbar-actions"><a href="add_worker.php" class="ui-btn">Add Worker</a></div>
+    </div>
 
         <div class="stats-container">
             <div class="stat-card">
@@ -80,19 +82,16 @@
                     <h3>Worker List</h3>
                 </div>
 
-                <div class="table-wrapper">
+                <div class="table-wrapper compact">
 
                     <table class="applicant-table">
 
                         <thead>
                             <tr>
-                                <th>Firstname</th>
-                                <th>Lastname</th>
-                                <th>Email</th>
-                                <th>Contact Number</th>
-                                <th>Address</th>
+                                <th>Worker</th>
+                                <th>Contact</th>
                                 <th>Position</th>
-                                <th>Actions</th>
+                                <th class="col-actions">Actions</th>
                             </tr>
                         </thead>
 
@@ -102,42 +101,30 @@
 
                                 <tr>
                                     <td>
-                                        <?php echo htmlspecialchars($row['firstname']); ?>
+                                        <span class="cell-main"><?php echo htmlspecialchars(trim($row['firstname'] . ' ' . $row['lastname'])); ?></span>
+                                        <span class="cell-sub"><?php echo htmlspecialchars($row['email']); ?></span>
                                     </td>
 
                                     <td>
-                                        <?php echo htmlspecialchars($row['lastname']); ?>
+                                        <?php echo htmlspecialchars((string)$row['contact']) ?: '<span class="muted">—</span>'; ?>
+                                        <?php if (!empty($row['address'])) { ?><span class="cell-sub"><?php echo htmlspecialchars($row['address']); ?></span><?php } ?>
                                     </td>
 
                                     <td>
-                                        <?php echo htmlspecialchars($row['email']); ?>
+                                        <?php if (!empty($row['position'])) { ?>
+                                            <span class="benefit-badge"><?php echo htmlspecialchars($row['position']); ?></span>
+                                        <?php } else { ?>
+                                            <span class="muted">Not set</span>
+                                        <?php } ?>
                                     </td>
 
-                                    <td>
-                                        <?php echo htmlspecialchars($row['contact']); ?>
-                                    </td>
-
-                                    <td>
-                                        <?php echo htmlspecialchars($row['address']); ?>
-                                    </td>
-
-                                    <td>
-                                        <span class="benefit-badge">
-                                            <?php echo htmlspecialchars($row['position']); ?>
-                                        </span>
-                                    </td>
-
-                                    <td class="record-actions">
-                                        <a href="update.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
-                                           class="open-record-btn">
-                                            Update
-                                        </a>
-
-                                        <a href="delete.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
-                                           class="open-record-btn btn-danger"
-                                           onclick="return confirm('Are you sure you want to delete this worker?');">
-                                            Delete
-                                        </a>
+                                    <td class="col-actions">
+                                        <div class="table-actions">
+                                            <a href="update.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>" class="ui-btn ui-btn-sm ui-btn-outline">Edit</a>
+                                            <a href="delete.php?id=<?php echo urlencode((string)(int)$row['user_id']); ?>"
+                                               class="ui-btn ui-btn-sm ui-btn-outline ui-btn-danger"
+                                               onclick="return confirm('Are you sure you want to delete this worker?');">Delete</a>
+                                        </div>
                                     </td>
                                 </tr>
 
@@ -146,7 +133,7 @@
                             <?php if(empty($rows)){ ?>
 
                                 <tr>
-                                    <td colspan="7" class="empty-message">
+                                    <td colspan="4" class="empty-message">
                                         No workers found.
                                     </td>
                                 </tr>

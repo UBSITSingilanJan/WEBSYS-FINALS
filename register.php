@@ -2,8 +2,10 @@
 require_once "dbconn.php";
 require_once "classes/users.php";
 require_once "classes/resident_profile.php";
+require_once "classes/resident_document.php";
 
 $conn = new User($pdo);
+$landlordDocument = null;
 $error = null;
 $profileValues = $_POST;
 $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
@@ -22,12 +24,26 @@ if (isset($_POST['register_btn'])) {
         $error = 'Password must be at least 8 characters.';
     } elseif ($password !== $passwordConfirm) {
         $error = 'Passwords do not match.';
+    } elseif ($profileResult['data']['tenure_status'] === 'Tenant' && !ResidentDocument::wasSent('landlord_document')) {
+        $error = 'Upload the landlord acknowledgment letter or lease contract.';
     } else {
+        $readyToSave = true;
+        if ($profileResult['data']['tenure_status'] === 'Tenant') {
+            $landlordDocument = ResidentDocument::store('landlord_document', $error);
+        }
+    }
+    if ($error === null && !empty($readyToSave)) {
         try {
             $conn->insert_data($profileResult['data'], $email, $password);
+            if ($landlordDocument) {
+                $newResident = $pdo->prepare('SELECT resident_id FROM resident_information WHERE email = :email ORDER BY resident_id DESC LIMIT 1');
+                $newResident->execute([':email' => $email]);
+                ResidentDocument::attach($pdo, (int)$newResident->fetchColumn(), $landlordDocument);
+            }
             header("Location: index.php");
             exit();
         } catch (PDOException $exception) {
+            ResidentDocument::discard($landlordDocument);
             if ($exception->getCode() === '23000') {
                 $error = 'An account with that email address already exists.';
             } else {
@@ -58,7 +74,8 @@ if (isset($_POST['register_btn'])) {
         <p class="application-error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
     <?php endif; ?>
 
-    <form class="resident-form-card" method="post">
+    <form class="resident-form-card" method="post" enctype="multipart/form-data">
+        <?php $hideAidExtras = true; $allowLandlordDocument = true; ?>
         <?php require "application/resident_profile_fields.php"; ?>
 
         <section class="application-form-section" aria-labelledby="account-heading">
@@ -77,8 +94,8 @@ if (isset($_POST['register_btn'])) {
         </section>
 
         <div class="application-actions">
-            <a class="btn-secondary" href="index.php">Cancel</a>
-            <button class="btn-primary" type="submit" name="register_btn">Create Account</button>
+            <a class="ui-btn ui-btn-outline" href="index.php">Cancel</a>
+            <button class="ui-btn" type="submit" name="register_btn">Create Account</button>
         </div>
     </form>
 </main>

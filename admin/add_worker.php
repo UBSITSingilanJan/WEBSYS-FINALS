@@ -28,6 +28,7 @@
 	<title>Add Worker</title>
 	<link rel="stylesheet" href="../theme.css">
 	<script src="sidebar.js" defer></script>
+	<script src="../assets/ui.js" defer></script>
 </head>
 <body>
 	<div class="dashboard">
@@ -43,10 +44,13 @@
 		</aside>
 
 		<main class="main-content">
-			<div class="topbar">
-				<h2>Add Worker</h2>
-				<a href="index.php" class="search-clear">Back to Dashboard</a>
-			</div>
+<div class="topbar">
+        <div>
+            <nav class="breadcrumb"><a href="index.php"><i data-icon="arrowLeft"></i>Admin Dashboard</a></nav>
+            <h2>Add Worker</h2>
+            <p class="page-subtitle">Create a login for a barangay worker.</p>
+        </div>
+    </div>
 
 			<div class="form-shell">
 				<div class="form-card">
@@ -99,8 +103,8 @@
 						</div>
 
 						<div class="form-actions">
-							<a href="index.php" class="form-btn-secondary">Cancel</a>
-							<button type="submit" name="add_worker" class="form-btn">Add Worker</button>
+							<a href="index.php" class="ui-btn ui-btn-outline">Cancel</a>
+							<button type="submit" name="add_worker" class="ui-btn">Add Worker</button>
 						</div>
 					</form>
 				</div>

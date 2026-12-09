@@ -37,11 +37,14 @@ $checks = ['Identity verified','Residency verified','Eligibility confirmed','Req
 <div class="dashboard">
     <?php $activePage = 'applications'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
-        <div class="topbar">
+<div class="topbar">
+        <div>
+            <nav class="breadcrumb"><a href="application_view.php?id=<?= (int)$id ?>"><i data-icon="arrowLeft"></i>Application details</a></nav>
             <h2>Application Assessment</h2>
-            <a href="manage_applications.php" class="btn">Back to Applications</a>
+            <p class="page-subtitle">Check eligibility and documents, then record your findings before approving or rejecting.</p>
         </div>
-        <?php if ($message): ?><div class="alert-message"><?= e($message) ?></div><?php endif; ?>
+    </div>
+        <?php if ($message): ?><div class="ui-alert ui-alert-success" role="status"><?= e($message) ?></div><?php endif; ?>
         <section class="panel">
             <h3><?= e($app['firstname'] . ' ' . $app['lastname']) ?> — <?= e($app['aid_type']) ?></h3>
             <p>Reference: <strong><?= e($app['reference_no'] ?: ('Application #' . $id)) ?></strong></p>
@@ -68,7 +71,10 @@ $checks = ['Identity verified','Residency verified','Eligibility confirmed','Req
                     <label>Assessment remarks</label>
                     <textarea name="assessment_remarks" rows="5" placeholder="Enter assessment findings or reasons for rejection"><?= e($app['assessment_remarks'] ?? '') ?></textarea>
                 </div>
-                <button class="btn" type="submit">Save Assessment</button>
+                <div class="form-actions">
+                    <a class="ui-btn ui-btn-outline" href="application_view.php?id=<?= (int)$id ?>">Cancel</a>
+                    <button class="ui-btn" type="submit">Save Assessment</button>
+                </div>
             </form>
         </section>
     </main>

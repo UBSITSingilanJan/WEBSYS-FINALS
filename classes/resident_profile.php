@@ -20,12 +20,13 @@ class ResidentProfile
         return $age <= 127 ? $age : null;
     }
 
-    public static function from_post(array $post)
+    public static function from_post(array $post, bool $staffManagedTenure = false)
     {
         $fields = [
             'firstname' => 100, 'middlename' => 100, 'lastname' => 100,
             'suffix' => 20, 'nickname' => 100, 'birthdate' => 10,
             'move_in_date' => 10, 'residency_type' => 30,
+            'tenure_status' => 10, 'landlord_name' => 150, 'landlord_contact' => 11,
             'gender' => 10, 'civilstatus' => 50, 'contact' => 11,
             'housenumber' => 50, 'street' => 100, 'barangay' => 100,
             'city' => 100, 'province' => 100, 'zipcode' => 4,
@@ -86,10 +87,31 @@ class ResidentProfile
             return ['data' => $data, 'error' => 'Enter a valid date of birth.'];
         }
 
-        if (!in_array($data['residency_type'], ['Permanent Resident', 'Temporary Resident'], true)) {
-            return ['data' => $data, 'error' => 'Select a valid residency type.'];
+        // One "Residency type" field: Owner (permanent resident) or Tenant.
+        // Older records only have residency_type, so derive the choice from it.
+        if ($data['tenure_status'] === '') {
+            if ($data['residency_type'] === 'Temporary Resident') {
+                $data['tenure_status'] = 'Tenant';
+            } elseif ($data['residency_type'] === 'Permanent Resident') {
+                $data['tenure_status'] = 'Owner';
+            }
         }
-        if ($data['residency_type'] === 'Temporary Resident') {
+        if (!in_array($data['tenure_status'], ['Owner', 'Tenant'], true)) {
+            return ['data' => $data, 'error' => 'Select the residency type: owner or tenant.'];
+        }
+        $data['residency_type'] = $data['tenure_status'] === 'Tenant' ? 'Temporary Resident' : 'Permanent Resident';
+        if ($data['tenure_status'] === 'Tenant') {
+            if ($data['landlord_name'] === '' && !$staffManagedTenure) {
+                return ['data' => $data, 'error' => 'Enter the landlord or property owner of the tenant.'];
+            }
+            if ($data['landlord_contact'] !== '' && !preg_match('/^[0-9]{11}$/', $data['landlord_contact'])) {
+                return ['data' => $data, 'error' => 'Enter the landlord contact number using 11 digits.'];
+            }
+        } else {
+            $data['landlord_name'] = '';
+            $data['landlord_contact'] = '';
+        }
+        if ($data['tenure_status'] === 'Tenant') {
             $moveInDate = DateTime::createFromFormat('!Y-m-d', $data['move_in_date']);
             if (
                 !$moveInDate ||

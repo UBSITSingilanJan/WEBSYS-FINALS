@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/../classes/complaint_report.php';
+require_once __DIR__ . '/../classes/notification.php';
 
 function complaint_resident_escape($value): string
 {
@@ -113,6 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':media_mime' => $mediaMime,
                         ':media_original_name' => $mediaName,
                     ]);
+                    Notification::toRole($pdo, 'worker', 'New community report: ' . $category, mb_strimwidth($description, 0, 140, '…', 'UTF-8'), 'worker/reports.php', 'Report');
                     $_SESSION['complaint_flash'] = 'Your complaint has been submitted to the barangay for review.';
                     header('Location: report_complaint.php?tab=history');
                     exit();
@@ -157,18 +159,24 @@ $complaintStatusDescriptions = [
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Report a Complaint</title>
+    <title>Report an Issue</title>
     <link rel="stylesheet" href="../theme.css">
 </head>
 <body>
 <div class="dashboard">
     <?php $activePage = 'complaints'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
+        <div class="topbar">
+        <div>
+            <h2>Report an Issue</h2>
+            <p class="page-subtitle">Tell the barangay about noise, garbage, damaged roads or other community problems.</p>
+        </div>
+    </div>
         <?php if ($success !== ''): ?>
-            <div class="panel" role="status"><?= complaint_resident_escape($success) ?></div>
+            <div class="ui-alert ui-alert-success" role="status"><?= complaint_resident_escape($success) ?></div>
         <?php endif; ?>
         <?php if ($error !== ''): ?>
-            <div class="panel" role="alert"><?= complaint_resident_escape($error) ?></div>
+            <div class="ui-alert ui-alert-error" role="alert"><?= complaint_resident_escape($error) ?></div>
         <?php endif; ?>
 
         <?php if (!$residentId): ?>
@@ -187,7 +195,7 @@ $complaintStatusDescriptions = [
                     aria-selected="<?= $activeTab === 'submit' ? 'true' : 'false' ?>"
                     tabindex="<?= $activeTab === 'submit' ? '0' : '-1' ?>"
                     data-resident-complaint-tab="submit"
-                >Report a Complaint</button>
+                >Report an Issue</button>
                 <button
                     type="button"
                     id="resident-complaint-tab-history"
@@ -197,7 +205,7 @@ $complaintStatusDescriptions = [
                     aria-selected="<?= $activeTab === 'history' ? 'true' : 'false' ?>"
                     tabindex="<?= $activeTab === 'history' ? '0' : '-1' ?>"
                     data-resident-complaint-tab="history"
-                >My Complaint <span class="complaint-tab-count"><?= number_format(count($complaints)) ?></span></button>
+                >My Reports <span class="complaint-tab-count"><?= number_format(count($complaints)) ?></span></button>
             </div>
             <div class="complaint-dashboard-panels">
             <section
@@ -212,8 +220,8 @@ $complaintStatusDescriptions = [
                 <div class="resident-complaints-heading">
                     <div>
                         <span class="complaint-section-kicker">NEW REPORT</span>
-                        <h3>Report a Complaint</h3>
-                        <p>Report an issue the barangay can help address. You may attach an image or video as evidence (up to 35 MB). For an immediate emergency, contact emergency services directly.</p>
+                        <h3>Report an Issue</h3>
+                        <p>Report a community issue the barangay can help address (noise, garbage, roads, stray animals). To file a formal complaint against a person, use <a href="kp_complaints.php?view=new">File a Complaint</a>. You may attach an image or video as evidence (up to 35 MB). For an immediate emergency, contact emergency services directly.</p>
                     </div>
                 </div>
                 <form method="post" enctype="multipart/form-data" class="complaint-form">
@@ -244,7 +252,10 @@ $complaintStatusDescriptions = [
                             <small>Videos are preferred when they help show what happened. Accepted: MP4, WebM, MOV, AVI, JPEG, PNG, WebP, GIF.</small>
                         </label>
                     </div>
-                    <button class="btn-primary" type="submit">Submit Complaint</button>
+                    <div class="form-actions">
+                        <a class="ui-btn ui-btn-outline" href="index.php">Cancel</a>
+                        <button class="ui-btn" type="submit">Submit Report</button>
+                    </div>
                 </form>
             </section>
             </section>

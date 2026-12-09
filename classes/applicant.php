@@ -37,7 +37,7 @@
                 )";
 
                 $prep = $this->pdo->prepare($insert);
-                $prep->execute([
+                $prep->execute(array_map(static function ($value) { return $value === '' ? null : $value; }, [
                     ":firstname" => $firstname,
                     ":middlename" => $middlename,
                     ":lastname" => $lastname,
@@ -73,7 +73,7 @@
                     ":resident_id" => $resident_id,
                     ":user_id" => $user_id,
                     ":status" => "Pending",
-                ]);
+                ]));
 
                 $applicantId = (int)$this->pdo->lastInsertId();
                 $referenceNo = 'FA-' . date('Y') . '-' . str_pad((string)$applicantId, 6, '0', STR_PAD_LEFT);

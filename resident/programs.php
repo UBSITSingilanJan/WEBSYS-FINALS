@@ -30,7 +30,12 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
 <div class="dashboard">
     <?php $activePage = 'programs'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
-        <div class="topbar"><h2>Programs</h2></div>
+<div class="topbar">
+        <div>
+            <h2>Assistance Programs</h2>
+            <p class="page-subtitle">See what each program requires, then apply online.</p>
+        </div>
+    </div>
         <?php if (!$programs): ?>
             <section class="panel"><p>No active assistance programs are available right now.</p></section>
         <?php else: ?>
@@ -48,9 +53,9 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
                         <p>Requirements have not been listed yet. Please contact the barangay office.</p>
                     <?php endif; ?>
                     <?php if (isset($appliedLookup[$program['program_name']])): ?>
-                        <button class="btn-secondary program-apply" type="button" disabled>Already Applied</button>
+                        <button class="ui-btn ui-btn-outline program-apply" type="button" disabled>Already Applied</button>
                     <?php else: ?>
-                        <a class="btn-primary program-apply" href="../application/index.php?program=<?= htmlspecialchars(urlencode($program['program_name']), ENT_QUOTES, 'UTF-8') ?>">Apply Now</a>
+                        <a class="ui-btn program-apply" href="../application/index.php?program=<?= htmlspecialchars(urlencode($program['program_name']), ENT_QUOTES, 'UTF-8') ?>">Apply Now</a>
                     <?php endif; ?>
                 </section>
             <?php endforeach; ?>

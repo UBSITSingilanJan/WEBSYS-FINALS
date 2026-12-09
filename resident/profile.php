@@ -63,15 +63,12 @@
 
     <?php $activePage = 'profile'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
-        <div class="topbar">
-
+<div class="topbar">
+        <div>
             <h2>My Profile</h2>
-
-            <div class="user-label">
-                Resident &#9662;
-            </div>
-
+            <p class="page-subtitle">Keep your contact details up to date. Address changes are made by barangay staff.</p>
         </div>
+    </div>
         <div class="resident-profile-content">
             <section class="panel">
 
@@ -192,16 +189,8 @@
 
                     <div class="form-actions">
 
-                        <button
-                            type="submit"
-                            name="save_btn"
-                            class="btn-primary">
-                            Save Profile
-                        </button>
-
-                        <a href="index.php" class="btn-secondary">
-                            Cancel
-                        </a>
+                        <a href="index.php" class="ui-btn ui-btn-outline">Cancel</a>
+                        <button type="submit" name="save_btn" class="ui-btn">Save Profile</button>
 
                     </div>
 

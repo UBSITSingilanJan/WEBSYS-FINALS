@@ -13,18 +13,44 @@ if (
 
 require_once "../dbconn.php";
 require_once "../classes/applicant.php";
-require_once "../classes/application_manager.php";
 require_once "../classes/resident.php";
+require_once "../classes/budget_monitor.php";
 
 $conn = new Applicant($pdo);
-$applicationManager = new ApplicationManager($pdo);
 $residentConn = new Resident($pdo);
-$rows = $conn->fetch_data();
 
 $totalApplicants = $conn->count_applicants();
 $totalBenefits = $conn->count_benefits();
 $totalResidents = $residentConn->count_residents();
-$recentApplicants = array_slice($rows, 0, 4);
+
+function dashboard_count(PDO $pdo, string $sql): int
+{
+    try {
+        return (int)$pdo->query($sql)->fetchColumn();
+    } catch (PDOException $exception) {
+        // The table may not exist yet if a migration has not been applied.
+        return 0;
+    }
+}
+
+$pendingApplications = dashboard_count($pdo, "SELECT COUNT(*) FROM application WHERE status = 'Pending'");
+$pendingComplaints = dashboard_count($pdo, "SELECT COUNT(*) FROM barangay_complaint WHERE status = 'Pending'");
+$pendingReports = dashboard_count($pdo, "SELECT COUNT(*) FROM complaint_report WHERE status = 'Pending'");
+$pendingCertificates = dashboard_count($pdo, "SELECT COUNT(*) FROM certificate_request WHERE status = 'Pending'");
+
+$budgetAlerts = count(array_filter(BudgetMonitor::summary($pdo, (int)date('Y')), static fn($row) => in_array($row['flag'], ['Low budget', 'Over budget'], true)));
+
+$recentApplicants = $pdo->query(
+    "SELECT applicant_id, reference_no, firstname, lastname, aid_type, status, application_date
+     FROM application
+     ORDER BY application_date DESC, applicant_id DESC
+     LIMIT 8"
+)->fetchAll(PDO::FETCH_ASSOC);
+
+function h($value): string
+{
+    return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -32,79 +58,68 @@ $recentApplicants = array_slice($rows, 0, 4);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Worker Dashboard</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
     <div class="dashboard">
-        <?php
-        $activePage = 'dashboard';
-        require __DIR__ . '/sidebar.php';
-        ?>
+        <?php $activePage = 'dashboard'; require __DIR__ . '/sidebar.php'; ?>
 
         <main class="main-content">
             <div class="topbar">
-                <h2>Worker Dashboard</h2>
-                <a href="resident_management.php" class="search-clear">
-                    Manage Residents
-                </a>
+                <div>
+                    <h2>Worker Dashboard</h2>
+                    <p class="page-subtitle">Welcome, <?= h($_SESSION['FNAME'] ?? 'Worker') ?>. Here is what needs your attention today.</p>
+                </div>
+                <div class="topbar-actions">
+                    <a href="resident_management.php?action=add" class="ui-btn">Add Resident</a>
+                </div>
             </div>
 
             <div class="stats-container worker-stats">
                 <div class="stat-card">
                     <p>Total Applicants</p>
-                    <h1><?= htmlspecialchars((string)$totalApplicants['total']) ?></h1>
+                    <h1><?= h($totalApplicants['total']) ?></h1>
                 </div>
-
                 <div class="stat-card">
                     <p>Total Residents</p>
-                    <h1><?= htmlspecialchars((string)$totalResidents['total']) ?></h1>
+                    <h1><?= h($totalResidents['total']) ?></h1>
                 </div>
-
-                <div class="stat-card" id="benefits">
-                    <p>Available Benefits</p>
-                    <h1><?= htmlspecialchars((string)$totalBenefits['total']) ?></h1>
+                <div class="stat-card">
+                    <p>Available Programs</p>
+                    <h1><?= h($totalBenefits['total']) ?></h1>
                 </div>
-
             </div>
 
             <div class="content-grid">
-                <section class="panel" id="applicants">
+                <section class="panel">
                     <div class="panel-header">
-                        <h3>Applicants</h3>
+                        <h3>Recent Applications</h3>
+                        <a class="complaint-overview-link" href="manage_applications.php">View all</a>
                     </div>
-
-                    <div class="table-wrapper">
+                    <div class="table-wrapper compact" data-no-filter>
                         <table class="applicant-table">
                             <thead>
                                 <tr>
-                                    <th>Firstname</th>
-                                    <th>Middlename</th>
-                                    <th>Lastname</th>
-                                    <th>Email</th>
-                                    <th>Benefit</th>
+                                    <th>Applicant</th>
+                                    <th>Program</th>
+                                    <th>Applied</th>
+                                    <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($rows as $row): ?>
+                                <?php foreach ($recentApplicants as $row): ?>
                                     <tr>
-                                        <td><?= htmlspecialchars($row['firstname'] ?? '') ?></td>
-                                        <td><?= htmlspecialchars($row['middlename'] ?? '') ?></td>
-                                        <td><?= htmlspecialchars($row['lastname'] ?? '') ?></td>
-                                        <td><?= htmlspecialchars($row['email'] ?? '') ?></td>
                                         <td>
-                                            <span class="benefit-badge">
-                                                <?= htmlspecialchars($row['aid_type'] ?? '') ?>
-                                            </span>
+                                            <span class="cell-main"><a href="application_view.php?id=<?= (int)$row['applicant_id'] ?>"><?= h(trim($row['firstname'] . ' ' . $row['lastname'])) ?></a></span>
+                                            <span class="cell-sub"><?= h($row['reference_no'] ?: '#' . $row['applicant_id']) ?></span>
                                         </td>
+                                        <td><span class="benefit-badge"><?= h($row['aid_type']) ?></span></td>
+                                        <td><?= h(date('M j, Y', strtotime($row['application_date']))) ?></td>
+                                        <td><span class="status-badge status-<?= h(strtolower($row['status'])) ?>"><?= h($row['status']) ?></span></td>
                                     </tr>
                                 <?php endforeach; ?>
-
-                                <?php if (empty($rows)): ?>
-                                    <tr>
-                                        <td colspan="5" class="empty-message">
-                                            No applicants found.
-                                        </td>
-                                    </tr>
+                                <?php if (!$recentApplicants): ?>
+                                    <tr><td colspan="4" class="empty-message">No applicants found.</td></tr>
                                 <?php endif; ?>
                             </tbody>
                         </table>
@@ -112,32 +127,21 @@ $recentApplicants = array_slice($rows, 0, 4);
                 </section>
 
                 <section class="panel">
-                    <h3>Recent Applicants</h3>
-
+                    <h3>Needs Attention</h3>
                     <div class="recent-list">
-                        <?php if (!empty($recentApplicants)): ?>
-                            <?php foreach ($recentApplicants as $recent): ?>
-                                <div class="recent-item">
-                                    <strong>
-                                        <?= htmlspecialchars(
-                                            ($recent['firstname'] ?? '') . ' ' .
-                                            ($recent['lastname'] ?? '')
-                                        ) ?>
-                                    </strong>
-                                    <small>
-                                        <?= htmlspecialchars($recent['email'] ?? '') ?>
-                                    </small>
-                                    <br>
-                                    <span class="benefit-badge">
-                                        <?= htmlspecialchars($recent['aid_type'] ?? '') ?>
-                                    </span>
-                                </div>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <p class="empty-message">
-                                No recent applicants.
-                            </p>
-                        <?php endif; ?>
+                        <?php foreach ([
+                            ['manage_applications.php?status=Pending', 'clipboard', 'Pending applications', $pendingApplications],
+                            ['kp_complaints.php?status=Pending', 'scale', 'Complaints to verify', $pendingComplaints],
+                            ['reports.php?tab=reports', 'megaphone', 'Community reports to review', $pendingReports],
+                            ['certificates.php', 'certificate', 'Certificate requests', $pendingCertificates],
+                            ['budget.php', 'wallet', 'Programs low or over budget', $budgetAlerts],
+                        ] as [$href, $icon, $label, $count]): ?>
+                            <a class="recent-item attention-item" href="<?= h($href) ?>">
+                                <i data-icon="<?= h($icon) ?>"></i>
+                                <span><?= h($label) ?></span>
+                                <strong class="<?= $count > 0 ? 'has-items' : '' ?>"><?= (int)$count ?></strong>
+                            </a>
+                        <?php endforeach; ?>
                     </div>
                 </section>
             </div>

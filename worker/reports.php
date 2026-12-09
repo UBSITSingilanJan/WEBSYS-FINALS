@@ -108,8 +108,9 @@ if (($_GET['export'] ?? '') === 'certificates_csv') {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Reports and Analytics</title>
     <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
+    <link rel="stylesheet" href="reports.css?v=<?= (int)filemtime(__DIR__ . '/reports.css') ?>">
 </head>
-<body>
+<body class="reports-page">
 <div class="dashboard">
     <?php $activePage = 'reports'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
@@ -225,7 +226,15 @@ if (($_GET['export'] ?? '') === 'certificates_csv') {
             </div>
         </section>
 
-        <p><button onclick="window.print()">Print Report</button></p>
+        <p class="report-print-control">
+            <button type="button" class="btn-primary report-print-button" onclick="window.print()">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <path d="M7 14h10v7H7zM17 11h.01"></path>
+                </svg>
+                <span>Print Report</span>
+            </button>
+        </p>
     </main>
 </div>
 </body>

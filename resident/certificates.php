@@ -182,7 +182,7 @@ if ($resident) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Certificate Requests</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
 <div class="dashboard">

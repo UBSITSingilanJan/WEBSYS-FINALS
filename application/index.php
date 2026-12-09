@@ -175,7 +175,11 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
             $pdo->commit();
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+                try {
+                    $pdo->rollBack();
+                } catch (PDOException $rollbackException) {
+                    error_log('Application submission rollback failed: ' . $rollbackException->getMessage());
+                }
             }
             throw $exception;
         }
@@ -191,7 +195,7 @@ if (isset($_POST['apply_btn']) && $isAidEligible) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Apply for Financial Aid</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
     <link rel="stylesheet" href="application_style.css">
 </head>
 <body class="resident-form-body">

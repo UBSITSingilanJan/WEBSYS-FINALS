@@ -372,7 +372,7 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Manage Residents</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
     <link rel="stylesheet" href="../application/application_style.css">
 </head>
 <body>
@@ -391,8 +391,14 @@ $postedAidType = is_string($postedApplication['aid_type'] ?? null) ? trim($poste
         <section class="panel">
             <div class="panel-header"><h3>Find a resident</h3></div>
             <form method="get" class="resident-search">
-                <input class="search-input" type="search" name="q" value="<?php echo $escape($search); ?>" placeholder="Search by name, resident ID, address, email, or contact">
-                <button class="search-btn" type="submit">Search</button>
+                <input class="search-input" type="search" name="q" value="<?php echo $escape($search); ?>" placeholder="Search by name, resident ID, address, email, or contact" aria-label="Search residents">
+                <button class="search-btn" type="submit">
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                        <path d="m16 16 5 5"></path>
+                    </svg>
+                    <span>Search</span>
+                </button>
                 <?php if ($search !== ''): ?><a class="search-clear" href="resident_management.php">Clear</a><?php endif; ?>
             </form>
 

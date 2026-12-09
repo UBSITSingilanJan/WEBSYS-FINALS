@@ -7,6 +7,9 @@ function distribution_escape($value): string
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+$isSchedulesPage = basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'distribution_schedules.php';
+$distributionPage = $isSchedulesPage ? 'distribution_schedules.php' : 'distributions.php';
+
 if (!isset($_SESSION['distribution_csrf_token'])) {
     $_SESSION['distribution_csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -103,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $_SESSION['distribution_flash'] = $isUpdate
                             ? 'Distribution schedule updated and added to history.'
                             : 'Distribution scheduled and added to history.';
-                        header('Location: distributions.php');
+                        header('Location: ' . $distributionPage);
                         exit();
                     } catch (Throwable $exception) {
                         if ($pdo->inTransaction()) {
@@ -143,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ]);
                         $pdo->commit();
                         $_SESSION['distribution_flash'] = 'Release verified and added to history.';
-                        header('Location: distributions.php');
+                        header('Location: ' . $distributionPage);
                         exit();
                     }
                     $pdo->commit();
@@ -194,7 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $completeSchedule->execute([':applicant_id' => $applicantId]);
                         $pdo->commit();
                         $_SESSION['distribution_flash'] = 'Acknowledgment recorded and added to history.';
-                        header('Location: distributions.php');
+                        header('Location: ' . $distributionPage);
                         exit();
                     }
                     $pdo->commit();
@@ -212,53 +215,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$approved = $pdo->query(
+$approved = $isSchedulesPage ? $pdo->query(
     "SELECT applicant_id, reference_no, firstname, lastname, aid_type
      FROM application
      WHERE status = 'Approved'
      ORDER BY lastname, firstname"
-)->fetchAll(PDO::FETCH_ASSOC);
+)->fetchAll(PDO::FETCH_ASSOC) : [];
 
-$schedules = $pdo->query(
+$schedules = $isSchedulesPage ? $pdo->query(
     'SELECT s.*, a.reference_no, a.firstname, a.lastname, a.aid_type
      FROM distribution_schedule s
      INNER JOIN application a ON a.applicant_id = s.applicant_id
      ORDER BY s.scheduled_date DESC, s.scheduled_time'
-)->fetchAll(PDO::FETCH_ASSOC);
+)->fetchAll(PDO::FETCH_ASSOC) : [];
 
-$releases = $pdo->query(
+$releases = $isSchedulesPage ? $pdo->query(
     'SELECT r.*, a.reference_no, a.firstname, a.lastname, a.aid_type
      FROM assistance_release r
      INNER JOIN application a ON a.applicant_id = r.applicant_id
      ORDER BY r.release_date DESC, r.release_id DESC'
-)->fetchAll(PDO::FETCH_ASSOC);
+)->fetchAll(PDO::FETCH_ASSOC) : [];
 
-$history = $pdo->query(
+$history = !$isSchedulesPage ? $pdo->query(
     'SELECT h.*, a.reference_no, a.firstname, a.lastname, u.firstname AS staff_firstname, u.lastname AS staff_lastname
      FROM distribution_history h
      LEFT JOIN application a ON a.applicant_id = h.applicant_id
      LEFT JOIN `user` u ON u.user_id = h.performed_by
      ORDER BY h.created_at DESC, h.history_id DESC
      LIMIT 200'
-)->fetchAll(PDO::FETCH_ASSOC);
-$openVerificationPanel = $error !== '' && in_array($_POST['action'] ?? '', ['verify_release', 'acknowledge'], true);
+)->fetchAll(PDO::FETCH_ASSOC) : [];
 ?>
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Assistance Distribution</title>
+    <title><?= $isSchedulesPage ? 'Schedules and Release Verification' : 'Assistance Distribution' ?></title>
     <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
 <div class="dashboard">
     <?php $activePage = 'distributions'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
-        <div class="topbar"><h2>Assistance Distribution</h2></div>
+        <div class="topbar">
+            <h2><?= $isSchedulesPage ? 'Schedules and Release Verification' : 'Assistance Distribution' ?></h2>
+            <div class="topbar-actions">
+                <a class="btn-primary" href="<?= $isSchedulesPage ? 'distributions.php' : 'distribution_schedules.php' ?>">
+                    <?= $isSchedulesPage ? 'Distribution History' : 'Schedules and Release Verification' ?>
+                </a>
+            </div>
+        </div>
         <?php if ($message !== ''): ?><div class="alert-message" role="status"><?= distribution_escape($message) ?></div><?php endif; ?>
         <?php if ($error !== ''): ?><div class="alert-message" role="alert"><?= distribution_escape($error) ?></div><?php endif; ?>
 
+        <?php if ($isSchedulesPage): ?>
         <section class="panel">
             <h3>Schedule an Approved Distribution</h3>
             <p>Choose an approved application and enter when and where assistance will be distributed.</p>
@@ -284,8 +294,8 @@ $openVerificationPanel = $error !== '' && in_array($_POST['action'] ?? '', ['ver
             </form>
         </section>
 
-        <details class="panel distribution-panel" <?= $openVerificationPanel ? 'open' : '' ?>>
-            <summary class="btn-primary distribution-panel-toggle">Schedules and Release Verification</summary>
+        <section class="panel distribution-panel">
+            <h3>Schedules and Release Verification</h3>
             <p>Manage the distribution schedule, verify completed assistance releases, and record acknowledgments here.</p>
             <div class="table-wrapper">
                 <table class="applicant-table">
@@ -350,10 +360,11 @@ $openVerificationPanel = $error !== '' && in_array($_POST['action'] ?? '', ['ver
                     </tbody>
                 </table>
             </div>
-        </details>
+        </section>
+        <?php else: ?>
 
-        <details class="panel distribution-panel">
-            <summary class="btn-primary distribution-panel-toggle">Distribution History</summary>
+        <section class="panel distribution-panel">
+            <h3>Distribution History</h3>
             <p>Schedule changes, release entries, verification, and acknowledgments are recorded here.</p>
             <div class="table-wrapper">
                 <table class="applicant-table">
@@ -373,7 +384,8 @@ $openVerificationPanel = $error !== '' && in_array($_POST['action'] ?? '', ['ver
                     </tbody>
                 </table>
             </div>
-        </details>
+        </section>
+        <?php endif; ?>
     </main>
 </div>
 </body>

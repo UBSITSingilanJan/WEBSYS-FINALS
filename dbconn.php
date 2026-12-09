@@ -20,4 +20,3 @@
 		http_response_code(500);
 		exit('A database connection error occurred. Please try again later.');
 	}
-?>

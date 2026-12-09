@@ -33,14 +33,26 @@ session_start();
 
                 <div class="service-list" aria-label="Portal services">
                     <div class="service-item">
+                        <svg class="service-item-icon" aria-hidden="true" viewBox="0 0 24 24">
+                            <circle cx="12" cy="8" r="3.5"></circle>
+                            <path d="M4.5 21a7.5 7.5 0 0 1 15 0"></path>
+                        </svg>
                         <strong>Resident profile</strong>
                         <p>Review your contact and household information.</p>
                     </div>
                     <div class="service-item">
+                        <svg class="service-item-icon" aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M6 3.5h8l4 4V20H6z"></path>
+                            <path d="M14 3.5v4h4M9 12h6M9 15.5h6"></path>
+                        </svg>
                         <strong>Assistance applications</strong>
                         <p>View programs and send an application online.</p>
                     </div>
                     <div class="service-item">
+                        <svg class="service-item-icon" aria-hidden="true" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="m8 12 2.5 2.5L16 9"></path>
+                        </svg>
                         <strong>Application updates</strong>
                         <p>Follow the status of your submitted requests.</p>
                     </div>
@@ -48,7 +60,15 @@ session_start();
             </section>
 
             <section class="sign-in-card" id="sign-in" aria-labelledby="sign-in-heading">
-                <h2 id="sign-in-heading">Sign in to your account</h2>
+                <h2 id="sign-in-heading">
+                    <span class="sign-in-heading-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M12 3 19 6v5c0 4.5-2.9 7.6-7 10-4.1-2.4-7-5.5-7-10V6z"></path>
+                            <path d="m9.5 12 1.7 1.7 3.5-3.5"></path>
+                        </svg>
+                    </span>
+                    <span>Sign in to your account</span>
+                </h2>
                 <p class="sign-in-intro">Use the email address and password registered with the barangay.</p>
 
                 <form method="post" action="login.php">

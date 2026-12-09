@@ -213,12 +213,12 @@ foreach ($documentQuery->fetchAll(PDO::FETCH_ASSOC) as $document) {
 }
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" class="certificate-requests-page">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Certificate Requests</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
 <div class="dashboard">
@@ -275,7 +275,7 @@ foreach ($documentQuery->fetchAll(PDO::FETCH_ASSOC) as $document) {
             <?php endif; ?>
         </section>
 
-        <section class="panel">
+        <section class="panel certificate-review-panel">
             <h3>Certificate Requests and Staff Review</h3>
             <?php if (!$requests): ?>
                 <p>No certificate or clearance requests have been submitted.</p>
@@ -289,6 +289,87 @@ foreach ($documentQuery->fetchAll(PDO::FETCH_ASSOC) as $document) {
                     ?>
                     <article class="certificate-review-item">
                         <div class="certificate-review-heading">
+                            <?php if ($canInterview || $canRelease || $canReject): ?>
+                            <div class="certificate-review-actions">
+                                <div class="certificate-review-action-control">
+                                    <select class="form-control certificate-review-action-select" data-action-select aria-label="Choose request action">
+                                        <option value="">Choose action</option>
+                                    <?php if ($canInterview): ?>
+                                        <option value="interview-panel-<?= $requestId ?>">Interview</option>
+                                    <?php endif; ?>
+                                    <?php if ($canRelease): ?>
+                                        <option value="release-panel-<?= $requestId ?>">Release</option>
+                                    <?php endif; ?>
+                                    <?php if ($canReject): ?>
+                                        <option value="reject-panel-<?= $requestId ?>">Reject</option>
+                                    <?php endif; ?>
+                                    </select>
+                                </div>
+                                <?php if ($canInterview): ?>
+                                    <div id="interview-panel-<?= $requestId ?>" class="certificate-review-form" data-action-panel hidden>
+                                        <form method="post">
+                                            <input type="hidden" name="csrf_token" value="<?= certificate_worker_escape($csrfToken) ?>">
+                                            <input type="hidden" name="request_id" value="<?= $requestId ?>">
+                                            <input type="hidden" name="action" value="interview">
+                                            <div class="form-grid">
+                                                <label class="form-field">
+                                                    <span>Interview date and time</span>
+                                                    <input type="datetime-local" name="interview_at" value="<?= $request['interview_at'] ? certificate_worker_escape(date('Y-m-d\TH:i', strtotime($request['interview_at']))) : '' ?>" required>
+                                                </label>
+                                                <label class="form-field">
+                                                    <span>Release date and time</span>
+                                                    <input type="datetime-local" name="release_at" value="<?= $request['release_at'] ? certificate_worker_escape(date('Y-m-d\TH:i', strtotime($request['release_at']))) : '' ?>" required>
+                                                </label>
+                                                <label class="form-field">
+                                                    <span>Interview remarks</span>
+                                                    <textarea name="interview_remarks" rows="2"><?= certificate_worker_escape($request['interview_remarks']) ?></textarea>
+                                                </label>
+                                            </div>
+                                            <button class="btn-primary" type="submit">Save Interview &amp; Release Dates</button>
+                                        </form>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ($canRelease): ?>
+                                    <div id="release-panel-<?= $requestId ?>" class="certificate-review-form" data-action-panel hidden>
+                                        <form method="post">
+                                            <input type="hidden" name="csrf_token" value="<?= certificate_worker_escape($csrfToken) ?>">
+                                            <input type="hidden" name="request_id" value="<?= $requestId ?>">
+                                            <input type="hidden" name="action" value="release">
+                                            <div class="form-grid">
+                                                <label><input type="checkbox" name="id_verified" value="1" <?= (int)$request['id_verified'] === 1 ? 'checked' : '' ?>> Valid ID checked</label>
+                                                <label><input type="checkbox" name="address_verified" value="1" <?= (int)$request['address_verified'] === 1 ? 'checked' : '' ?>> ID address matches profile</label>
+                                                <?php if ((int)$request['is_tenant'] === 1): ?>
+                                                    <label><input type="checkbox" name="landlord_acknowledgment_received" value="1" <?= (int)$request['landlord_acknowledgment_received'] === 1 ? 'checked' : '' ?>> Landlord letter checked</label>
+                                                <?php endif; ?>
+                                                <label class="form-field">
+                                                    <span>Release date and time</span>
+                                                    <input type="datetime-local" name="release_at" value="<?= $request['release_at'] ? certificate_worker_escape(date('Y-m-d\TH:i', strtotime($request['release_at']))) : '' ?>" required>
+                                                </label>
+                                                <label class="form-field">
+                                                    <span>Release remarks</span>
+                                                    <textarea name="release_remarks" rows="2"><?= certificate_worker_escape($request['release_remarks']) ?></textarea>
+                                                </label>
+                                            </div>
+                                            <button class="btn-primary" type="submit">Accept &amp; Release</button>
+                                        </form>
+                                    </div>
+                                <?php endif; ?>
+                                <?php if ($canReject): ?>
+                                    <div id="reject-panel-<?= $requestId ?>" class="certificate-review-form" data-action-panel hidden>
+                                        <form method="post">
+                                            <input type="hidden" name="csrf_token" value="<?= certificate_worker_escape($csrfToken) ?>">
+                                            <input type="hidden" name="request_id" value="<?= $requestId ?>">
+                                            <input type="hidden" name="action" value="reject">
+                                            <label class="form-field">
+                                                <span>Why is this request being rejected?</span>
+                                                <textarea name="worker_remarks" rows="3" maxlength="2000" required><?= certificate_worker_escape($request['worker_remarks']) ?></textarea>
+                                            </label>
+                                            <button class="btn-primary" type="submit">Submit Rejection</button>
+                                        </form>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                            <?php endif; ?>
                             <div>
                                 <h4><?= certificate_worker_escape(trim($request['firstname'] . ' ' . ($request['middlename'] ?? '') . ' ' . $request['lastname'])) ?></h4>
                                 <span class="status-badge status-<?= certificate_worker_escape(strtolower($request['status'])) ?>"><?= certificate_worker_escape($request['status']) ?></span>
@@ -324,83 +405,7 @@ foreach ($documentQuery->fetchAll(PDO::FETCH_ASSOC) as $document) {
                                     <p><strong>Issued:</strong> <?= certificate_worker_escape(date('M j, Y g:i A', strtotime($request['issued_at']))) ?></p>
                                 <?php endif; ?>
                             </div>
-                            <div class="certificate-review-actions">
-                                <?php if ($canInterview): ?>
-                                    <button type="button" class="btn-primary" data-form-toggle="interview-panel-<?= $requestId ?>" aria-controls="interview-panel-<?= $requestId ?>" aria-expanded="false">Interview</button>
-                                <?php endif; ?>
-                                <?php if ($canRelease): ?>
-                                    <button type="button" class="btn-primary" data-form-toggle="release-panel-<?= $requestId ?>" aria-controls="release-panel-<?= $requestId ?>" aria-expanded="false">Release</button>
-                                <?php endif; ?>
-                                <?php if ($canReject): ?>
-                                    <button type="button" class="btn-primary" data-form-toggle="reject-panel-<?= $requestId ?>" aria-controls="reject-panel-<?= $requestId ?>" aria-expanded="false">Reject</button>
-                                <?php endif; ?>
-                            </div>
                         </div>
-                        <?php if ($canInterview): ?>
-                            <div id="interview-panel-<?= $requestId ?>" class="certificate-review-form" data-action-panel hidden>
-                                <form method="post">
-                                    <input type="hidden" name="csrf_token" value="<?= certificate_worker_escape($csrfToken) ?>">
-                                    <input type="hidden" name="request_id" value="<?= $requestId ?>">
-                                    <input type="hidden" name="action" value="interview">
-                                    <div class="form-grid">
-                                        <label class="form-field">
-                                            <span>Interview date and time</span>
-                                            <input type="datetime-local" name="interview_at" value="<?= $request['interview_at'] ? certificate_worker_escape(date('Y-m-d\TH:i', strtotime($request['interview_at']))) : '' ?>" required>
-                                        </label>
-                                        <label class="form-field">
-                                            <span>Release date and time</span>
-                                            <input type="datetime-local" name="release_at" value="<?= $request['release_at'] ? certificate_worker_escape(date('Y-m-d\TH:i', strtotime($request['release_at']))) : '' ?>" required>
-                                        </label>
-                                        <label class="form-field">
-                                            <span>Interview remarks</span>
-                                            <textarea name="interview_remarks" rows="2"><?= certificate_worker_escape($request['interview_remarks']) ?></textarea>
-                                        </label>
-                                    </div>
-                                    <button class="btn-primary" type="submit">Save Interview &amp; Release Dates</button>
-                                </form>
-                            </div>
-                        <?php endif; ?>
-
-                        <?php if ($canRelease): ?>
-                            <div id="release-panel-<?= $requestId ?>" class="certificate-review-form" data-action-panel hidden>
-                                <form method="post">
-                                    <input type="hidden" name="csrf_token" value="<?= certificate_worker_escape($csrfToken) ?>">
-                                    <input type="hidden" name="request_id" value="<?= $requestId ?>">
-                                    <input type="hidden" name="action" value="release">
-                                    <div class="form-grid">
-                                        <label><input type="checkbox" name="id_verified" value="1" <?= (int)$request['id_verified'] === 1 ? 'checked' : '' ?>> Valid ID checked</label>
-                                        <label><input type="checkbox" name="address_verified" value="1" <?= (int)$request['address_verified'] === 1 ? 'checked' : '' ?>> ID address matches profile</label>
-                                        <?php if ((int)$request['is_tenant'] === 1): ?>
-                                            <label><input type="checkbox" name="landlord_acknowledgment_received" value="1" <?= (int)$request['landlord_acknowledgment_received'] === 1 ? 'checked' : '' ?>> Landlord letter checked</label>
-                                        <?php endif; ?>
-                                        <label class="form-field">
-                                            <span>Release date and time</span>
-                                            <input type="datetime-local" name="release_at" value="<?= $request['release_at'] ? certificate_worker_escape(date('Y-m-d\TH:i', strtotime($request['release_at']))) : '' ?>" required>
-                                        </label>
-                                        <label class="form-field">
-                                            <span>Release remarks</span>
-                                            <textarea name="release_remarks" rows="2"><?= certificate_worker_escape($request['release_remarks']) ?></textarea>
-                                        </label>
-                                    </div>
-                                    <button class="btn-primary" type="submit">Accept &amp; Release</button>
-                                </form>
-                            </div>
-                        <?php endif; ?>
-
-                        <?php if ($canReject): ?>
-                            <div id="reject-panel-<?= $requestId ?>" class="certificate-review-form" data-action-panel hidden>
-                                <form method="post">
-                                    <input type="hidden" name="csrf_token" value="<?= certificate_worker_escape($csrfToken) ?>">
-                                    <input type="hidden" name="request_id" value="<?= $requestId ?>">
-                                    <input type="hidden" name="action" value="reject">
-                                    <label class="form-field">
-                                        <span>Why is this request being rejected?</span>
-                                        <textarea name="worker_remarks" rows="3" maxlength="2000" required><?= certificate_worker_escape($request['worker_remarks']) ?></textarea>
-                                    </label>
-                                    <button class="btn-primary" type="submit">Submit Rejection</button>
-                                </form>
-                            </div>
-                        <?php endif; ?>
                         <?php if (!$canInterview && !$canRelease && !$canReject && $request['status'] === 'Released'): ?>
                             <p>This request has been released. Its issuance record is locked.</p>
                         <?php endif; ?>
@@ -411,29 +416,24 @@ foreach ($documentQuery->fetchAll(PDO::FETCH_ASSOC) as $document) {
     </main>
 </div>
 <script>
-document.addEventListener('click', function (event) {
-    const button = event.target.closest('[data-form-toggle]');
-    if (!button) {
+document.addEventListener('change', function (event) {
+    const select = event.target.closest('[data-action-select]');
+    if (!select) {
         return;
     }
 
-    const panel = document.getElementById(button.dataset.formToggle);
-    const request = button.closest('.certificate-review-item');
-    if (!panel || !request || !request.contains(panel)) {
+    const request = select.closest('.certificate-review-item');
+    if (!request) {
         return;
     }
 
-    const shouldOpen = panel.hidden;
     request.querySelectorAll('[data-action-panel]').forEach(function (actionPanel) {
         actionPanel.hidden = true;
     });
-    request.querySelectorAll('[data-form-toggle]').forEach(function (toggle) {
-        toggle.setAttribute('aria-expanded', 'false');
-    });
 
-    if (shouldOpen) {
+    const panel = select.value ? document.getElementById(select.value) : null;
+    if (panel && request.contains(panel)) {
         panel.hidden = false;
-        button.setAttribute('aria-expanded', 'true');
     }
 });
 </script>

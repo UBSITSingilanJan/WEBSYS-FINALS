@@ -204,7 +204,7 @@ unset($_SESSION['flash']);
     <title>Manage Applications</title>
 
     
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
     <link
         rel="stylesheet"
         href="manage_applications.css?v=<?php echo filemtime(__DIR__ . '/manage_applications.css'); ?>"
@@ -222,17 +222,7 @@ unset($_SESSION['flash']);
     <main class="main-content">
 
         <div class="topbar">
-
-            <div>
-
-                <h2>Manage Applications</h2>
-
-                <p class="page-subtitle">
-                    Review applications and record financial assistance.
-                </p>
-
-            </div>
-
+            <h2>Manage Applications</h2>
         </div>
 
 
@@ -286,15 +276,20 @@ unset($_SESSION['flash']);
             <form method="GET" class="search-form">
 
                 <input
-                    type="text"
+                    type="search"
                     name="q"
                     class="search-input"
                     placeholder="Search applicant or program..."
+                    aria-label="Search applicants or programs"
                     value="<?php echo e($search); ?>"
                 >
 
                 <button type="submit" class="search-btn">
-                    Search
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                        <path d="m16 16 5 5"></path>
+                    </svg>
+                    <span>Search</span>
                 </button>
 
                 <?php if ($search !== "") { ?>
@@ -605,6 +600,7 @@ unset($_SESSION['flash']);
                                     
                                     <td data-label="Update Status">
 
+                                        <div class="application-status-actions">
                                         <form method="POST" class="action-form">
 
                                             <input
@@ -664,6 +660,7 @@ unset($_SESSION['flash']);
 
                                         </form>
                                         <a class="small-action-btn" href="assess_application.php?id=<?php echo (int)$applicant['applicant_id']; ?>">Assess / Verify</a>
+                                        </div>
 
                                     </td>
 

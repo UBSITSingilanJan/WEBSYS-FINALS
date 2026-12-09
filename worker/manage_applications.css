@@ -74,14 +74,17 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
-.application-panel .management-table .status-select {
-    height: 36px;
+.application-panel .application-status-actions {
+    display: grid;
+    gap: 8px;
 }
 
-.application-panel .management-table .small-action-btn,
-.application-panel .management-table .release-toggle,
-.application-panel .management-table .release-submit {
-    min-height: 36px;
+.application-panel .application-status-actions .action-form {
+    margin: 0;
+}
+
+.application-panel .management-table .status-select {
+    height: 36px;
 }
 
 .application-panel .management-table .release-form {

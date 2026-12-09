@@ -1,4 +1,3 @@
-
 <?php
     class User{
         private PDO $pdo;
@@ -138,4 +137,3 @@
             return false;
         }
     }
-?>

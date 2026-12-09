@@ -31,7 +31,7 @@ $checks = ['Identity verified','Residency verified','Eligibility confirmed','Req
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Application Assessment</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
 <div class="dashboard">

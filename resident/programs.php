@@ -24,7 +24,7 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Programs</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
 <div class="dashboard">
@@ -34,26 +34,28 @@ function e($value) { return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8'
         <?php if (!$programs): ?>
             <section class="panel"><p>No active assistance programs are available right now.</p></section>
         <?php else: ?>
-            <?php foreach ($programs as $program): ?>
-                <?php $requirements = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)$program['description'])))); ?>
-                <section class="program-card">
-                    <h3><?= e($program['program_name']) ?></h3>
-                    <?php if (trim((string)($program['program_description'] ?? '')) !== ''): ?>
-                        <p><?= nl2br(e($program['program_description'])) ?></p>
-                    <?php endif; ?>
-                    <strong>Requirements</strong>
-                    <?php if ($requirements): ?>
-                        <ul><?php foreach ($requirements as $requirement): ?><li><?= e($requirement) ?></li><?php endforeach; ?></ul>
-                    <?php else: ?>
-                        <p>Requirements have not been listed yet. Please contact the barangay office.</p>
-                    <?php endif; ?>
-                    <?php if (isset($appliedLookup[$program['program_name']])): ?>
-                        <button class="btn-secondary program-apply" type="button" disabled>Already Applied</button>
-                    <?php else: ?>
-                        <a class="btn-primary program-apply" href="../application/index.php?program=<?= htmlspecialchars(urlencode($program['program_name']), ENT_QUOTES, 'UTF-8') ?>">Apply Now</a>
-                    <?php endif; ?>
-                </section>
-            <?php endforeach; ?>
+            <div class="program-grid">
+                <?php foreach ($programs as $program): ?>
+                    <?php $requirements = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)$program['description'])))); ?>
+                    <section class="program-card">
+                        <h3><?= e($program['program_name']) ?></h3>
+                        <?php if (trim((string)($program['program_description'] ?? '')) !== ''): ?>
+                            <p><?= nl2br(e($program['program_description'])) ?></p>
+                        <?php endif; ?>
+                        <strong>Requirements</strong>
+                        <?php if ($requirements): ?>
+                            <ul><?php foreach ($requirements as $requirement): ?><li><?= e($requirement) ?></li><?php endforeach; ?></ul>
+                        <?php else: ?>
+                            <p>Requirements have not been listed yet. Please contact the barangay office.</p>
+                        <?php endif; ?>
+                        <?php if (isset($appliedLookup[$program['program_name']])): ?>
+                            <button class="btn-secondary program-apply" type="button" disabled>Already Applied</button>
+                        <?php else: ?>
+                            <a class="btn-primary program-apply" href="../application/index.php?program=<?= htmlspecialchars(urlencode($program['program_name']), ENT_QUOTES, 'UTF-8') ?>">Apply Now</a>
+                        <?php endif; ?>
+                    </section>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
     </main>
 </div>

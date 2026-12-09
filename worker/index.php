@@ -32,7 +32,7 @@ $recentApplicants = array_slice($rows, 0, 4);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Worker Dashboard</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
     <div class="dashboard">
@@ -44,9 +44,6 @@ $recentApplicants = array_slice($rows, 0, 4);
         <main class="main-content">
             <div class="topbar">
                 <h2>Worker Dashboard</h2>
-                <a href="resident_management.php" class="search-clear">
-                    Manage Residents
-                </a>
             </div>
 
             <div class="stats-container worker-stats">

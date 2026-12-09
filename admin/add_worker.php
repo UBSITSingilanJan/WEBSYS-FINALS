@@ -26,20 +26,29 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Add Worker</title>
-	<link rel="stylesheet" href="../theme.css">
+	<link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 	<script src="sidebar.js" defer></script>
 </head>
 <body>
 	<div class="dashboard">
 
 		<input type="checkbox" id="sidebar-toggle" class="sidebar-toggle">
-    	<label for="sidebar-toggle" class="hamburger">☰</label>
+		<label for="sidebar-toggle" class="hamburger" aria-label="Toggle navigation">☰</label>
 		
 		<aside class="sidebar">
 			<h3>Honeymoon Holyghost Barangay</h3>
-			<a href="index.php">Dashboard</a>
-			<a href="add_worker.php" class="active">Add Worker</a>
-			<a href="logout.php">Logout</a>
+			<a href="index.php">
+				<span class="sidebar-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></span>
+				<span>Dashboard</span>
+			</a>
+			<a href="add_worker.php" class="active" aria-current="page">
+				<span class="sidebar-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20zM18 8v6M15 11h6"/></svg></span>
+				<span>Add Worker</span>
+			</a>
+			<a href="logout.php">
+				<span class="sidebar-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M8 12h10"/></svg></span>
+				<span>Logout</span>
+			</a>
 		</aside>
 
 		<main class="main-content">

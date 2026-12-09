@@ -106,12 +106,15 @@ html.resident-application-document {
 }
 .application-file::file-selector-button {
     margin-right: 12px;
-    padding: 7px 12px;
+    min-height: var(--btn);
+    padding: 9px 16px;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius);
     background: var(--primary);
     color: var(--on-primary);
+    font-size: 13px;
     font-weight: 600;
+    line-height: 1.3;
     cursor: pointer;
 }
 
@@ -143,15 +146,6 @@ html.resident-application-document {
 .no-program-message { margin-top: 9px; color: var(--danger); font-size: 13px; }
 
 .application-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin: 16px 6px 6px; }
-.application-actions .btn-primary, .application-actions .btn-secondary {
-    min-height: 46px;
-    padding: 12px 22px;
-    font-size: 14px;
-    font-weight: 700;
-    border-radius: var(--radius);
-}
-
-
 @media (max-width: 720px) {
     .resident-form-page { margin: 22px auto; }
     .resident-form-card { padding: 16px; }

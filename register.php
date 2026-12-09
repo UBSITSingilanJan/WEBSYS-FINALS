@@ -43,7 +43,7 @@ if (isset($_POST['register_btn'])) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Resident Registration</title>
-    <link rel="stylesheet" href="theme.css">
+    <link rel="stylesheet" href="theme.css?v=<?= (int)filemtime(__DIR__ . '/theme.css') ?>">
     <link rel="stylesheet" href="application/application_style.css">
 </head>
 <body class="resident-form-body">

@@ -54,7 +54,7 @@
 
     <title>My Profile</title>
 
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 
 <body>

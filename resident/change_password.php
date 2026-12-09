@@ -45,13 +45,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Change Password</title>
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 <body>
 <div class="dashboard">
     <main class="main-content">
-        <section class="panel password-card">
+        <div class="topbar">
             <h2>Change your password</h2>
+        </div>
+        <section class="panel password-card">
             <p>Your account was created by the barangay staff. You must set a new password before continuing.</p>
             <?php if ($error !== ''): ?><p class="password-error" role="alert"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
             <form method="post">

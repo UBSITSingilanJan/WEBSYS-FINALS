@@ -45,7 +45,7 @@ $programSummary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 
     <title>Resident Dashboard</title>
 
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
 </head>
 
 <body>

@@ -246,7 +246,7 @@ unset($_SESSION['flash']);
 
     <title>Manage Programs</title>
 
-    <link rel="stylesheet" href="../theme.css">
+    <link rel="stylesheet" href="../theme.css?v=<?= (int)filemtime(__DIR__ . '/../theme.css') ?>">
     <link rel="stylesheet" href="manage_programs.css">
 
 </head>
@@ -260,15 +260,7 @@ unset($_SESSION['flash']);
     <main class="main-content">
 
         <div class="topbar">
-
-            <div>
-                <h2>Manage Programs</h2>
-
-                <p class="page-subtitle">
-                    Create and manage available financial assistance programs.
-                </p>
-            </div>
-
+            <h2>Manage Programs</h2>
         </div>
 
 
@@ -362,15 +354,20 @@ unset($_SESSION['flash']);
             <form method="GET" class="program-search">
 
                 <input
-                    type="text"
+                    type="search"
                     name="q"
                     class="search-input"
                     placeholder="Search programs..."
+                    aria-label="Search programs"
                     value="<?php echo e($search); ?>"
                 >
 
                 <button type="submit" class="search-btn">
-                    Search
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                        <path d="m16 16 5 5"></path>
+                    </svg>
+                    <span>Search</span>
                 </button>
 
                 <?php if ($search !== "") { ?>

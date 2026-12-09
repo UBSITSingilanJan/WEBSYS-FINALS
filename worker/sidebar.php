@@ -9,7 +9,7 @@ $navigation = [
     'beneficiaries' => ['beneficiaries.php', 'Beneficiaries'],
     'households' => ['households.php', 'Household Registry'],
     'distributions' => ['distributions.php', 'Distributions'],
-    'reports' => ['reports.php', 'Complaints & Reports'],
+    'reports' => ['reports.php?open=overview&tab=overview', 'Complaints & Reports'],
     'certificates' => ['certificates.php', 'Certificate Requests'],
     'logout' => ['logout.php', 'Logout'],
 ];

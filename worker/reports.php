@@ -27,9 +27,13 @@ $csrfToken = $_SESSION['complaint_review_csrf_token'];
 $error = '';
 $success = $_SESSION['complaint_review_flash'] ?? '';
 unset($_SESSION['complaint_review_flash']);
-$requestedTab = $_SERVER['REQUEST_METHOD'] === 'POST'
-    ? ($_POST['active_tab'] ?? $_GET['tab'] ?? 'reports')
-    : ($_GET['tab'] ?? 'reports');
+$sidebarOverviewRequest = $_SERVER['REQUEST_METHOD'] !== 'POST'
+    && ($_GET['open'] ?? '') === 'overview';
+$requestedTab = $sidebarOverviewRequest
+    ? 'overview'
+    : ($_SERVER['REQUEST_METHOD'] === 'POST'
+        ? ($_POST['active_tab'] ?? $_GET['tab'] ?? 'reports')
+        : ($_GET['tab'] ?? 'reports'));
 $activeTab = is_string($requestedTab) && in_array($requestedTab, ['overview', 'categories', 'reports'], true)
     ? $requestedTab
     : 'reports';
@@ -485,6 +489,12 @@ const complaintFilterGroup = document.querySelector('.complaint-report-filters')
 const complaintFilters = Array.from(document.querySelectorAll('[data-complaint-filter]'));
 const complaintCards = Array.from(document.querySelectorAll('[data-complaint-status]'));
 const complaintFilterEmpty = document.querySelector('.complaint-filter-empty');
+
+const currentUrl = new URL(window.location.href);
+if (currentUrl.searchParams.get('open') === 'overview') {
+    currentUrl.searchParams.delete('open');
+    window.history.replaceState(null, '', currentUrl);
+}
 
 function filterComplaintReports(status) {
     let visibleCount = 0;

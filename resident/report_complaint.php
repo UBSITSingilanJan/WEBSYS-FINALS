@@ -24,6 +24,12 @@ $csrfToken = $_SESSION['complaint_csrf_token'];
 $error = '';
 $success = $_SESSION['complaint_flash'] ?? '';
 unset($_SESSION['complaint_flash']);
+$requestedTab = $_SERVER['REQUEST_METHOD'] === 'POST'
+    ? ($_POST['active_tab'] ?? 'submit')
+    : ($_GET['tab'] ?? 'submit');
+$activeTab = is_string($requestedTab) && in_array($requestedTab, ['submit', 'history'], true)
+    ? $requestedTab
+    : 'submit';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($csrfToken, (string)($_POST['csrf_token'] ?? ''))) {
@@ -108,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':media_original_name' => $mediaName,
                     ]);
                     $_SESSION['complaint_flash'] = 'Your complaint has been submitted to the barangay for review.';
-                    header('Location: report_complaint.php');
+                    header('Location: report_complaint.php?tab=history');
                     exit();
                 } catch (PDOException $exception) {
                     if ($storedPath !== null && is_file($storedPath) && !unlink($storedPath)) {
@@ -134,6 +140,17 @@ if ($residentId) {
     $complaintQuery->execute([':resident_id' => (int)$residentId]);
     $complaints = $complaintQuery->fetchAll(PDO::FETCH_ASSOC);
 }
+$complaintStatusCounts = ['All' => count($complaints), 'Pending' => 0, 'Valid' => 0, 'Invalid' => 0];
+foreach ($complaints as $complaint) {
+    if (isset($complaintStatusCounts[$complaint['status']])) {
+        $complaintStatusCounts[$complaint['status']]++;
+    }
+}
+$complaintStatusDescriptions = [
+    'Pending' => 'Your report is waiting for review by a barangay worker.',
+    'Valid' => 'A barangay worker reviewed this report and marked it valid.',
+    'Invalid' => 'A barangay worker reviewed this report and marked it invalid.',
+];
 ?>
 <!doctype html>
 <html lang="en">
@@ -147,8 +164,6 @@ if ($residentId) {
 <div class="dashboard">
     <?php $activePage = 'complaints'; require __DIR__ . '/sidebar.php'; ?>
     <main class="main-content">
-        <div class="topbar"><h2>Report a Complaint</h2></div>
-
         <?php if ($success !== ''): ?>
             <div class="panel" role="status"><?= complaint_resident_escape($success) ?></div>
         <?php endif; ?>
@@ -162,11 +177,48 @@ if ($residentId) {
                 <p>Your account is not linked to a resident profile. Please contact the barangay office to submit a complaint.</p>
             </section>
         <?php else: ?>
+            <div class="complaint-dashboard-tabs resident-complaint-tabs" role="tablist" aria-label="Complaint reporting sections">
+                <button
+                    type="button"
+                    id="resident-complaint-tab-submit"
+                    class="complaint-dashboard-tab<?= $activeTab === 'submit' ? ' is-active' : '' ?>"
+                    role="tab"
+                    aria-controls="resident-complaint-panel-submit"
+                    aria-selected="<?= $activeTab === 'submit' ? 'true' : 'false' ?>"
+                    tabindex="<?= $activeTab === 'submit' ? '0' : '-1' ?>"
+                    data-resident-complaint-tab="submit"
+                >Report a Complaint</button>
+                <button
+                    type="button"
+                    id="resident-complaint-tab-history"
+                    class="complaint-dashboard-tab<?= $activeTab === 'history' ? ' is-active' : '' ?>"
+                    role="tab"
+                    aria-controls="resident-complaint-panel-history"
+                    aria-selected="<?= $activeTab === 'history' ? 'true' : 'false' ?>"
+                    tabindex="<?= $activeTab === 'history' ? '0' : '-1' ?>"
+                    data-resident-complaint-tab="history"
+                >My Complaint <span class="complaint-tab-count"><?= number_format(count($complaints)) ?></span></button>
+            </div>
+            <div class="complaint-dashboard-panels">
+            <section
+                id="resident-complaint-panel-submit"
+                class="complaint-tab-panel"
+                role="tabpanel"
+                aria-labelledby="resident-complaint-tab-submit"
+                tabindex="0"
+                <?= $activeTab !== 'submit' ? 'hidden' : '' ?>
+            >
             <section class="panel">
-                <h3>Submit a barangay complaint</h3>
-                <p>Report an issue the barangay can help address. You may attach an image or video as evidence (up to 35 MB). For an immediate emergency, contact emergency services directly.</p>
+                <div class="resident-complaints-heading">
+                    <div>
+                        <span class="complaint-section-kicker">NEW REPORT</span>
+                        <h3>Report a Complaint</h3>
+                        <p>Report an issue the barangay can help address. You may attach an image or video as evidence (up to 35 MB). For an immediate emergency, contact emergency services directly.</p>
+                    </div>
+                </div>
                 <form method="post" enctype="multipart/form-data" class="complaint-form">
                     <input type="hidden" name="csrf_token" value="<?= complaint_resident_escape($csrfToken) ?>">
+                    <input type="hidden" name="active_tab" value="submit">
                     <div class="complaint-form-grid">
                         <label class="form-field">
                             <span>Complaint category</span>
@@ -195,35 +247,182 @@ if ($residentId) {
                     <button class="btn-primary" type="submit">Submit Complaint</button>
                 </form>
             </section>
+            </section>
 
+            <section
+                id="resident-complaint-panel-history"
+                class="complaint-tab-panel"
+                role="tabpanel"
+                aria-labelledby="resident-complaint-tab-history"
+                tabindex="0"
+                <?= $activeTab !== 'history' ? 'hidden' : '' ?>
+            >
             <section class="panel">
-                <h3>My complaints</h3>
+                <div class="resident-complaints-heading">
+                    <div>
+                        <span class="complaint-section-kicker">REPORT HISTORY</span>
+                        <h3>My complaints</h3>
+                        <p>Check each report's review status and any response from the barangay.</p>
+                    </div>
+                    <span class="complaint-total-pill"><?= number_format(count($complaints)) ?> <?= count($complaints) === 1 ? 'report' : 'reports' ?></span>
+                </div>
                 <?php if (!$complaints): ?>
-                    <p>You have not submitted any complaints yet.</p>
+                    <div class="complaint-empty-state">
+                        <span class="complaint-empty-mark" aria-hidden="true">+</span>
+                        <h4>No complaints submitted</h4>
+                        <p>Your submitted complaints and their review updates will appear here.</p>
+                    </div>
                 <?php else: ?>
-                    <div class="complaint-list">
+                    <div class="resident-complaint-filters" role="group" aria-label="Filter your complaints by review status">
+                        <?php foreach ([
+                            ['All', 'All reports'],
+                            ['Pending', 'Pending'],
+                            ['Valid', 'Valid'],
+                            ['Invalid', 'Invalid'],
+                        ] as [$filter, $label]): ?>
+                            <button
+                                type="button"
+                                class="resident-complaint-filter"
+                                data-resident-complaint-filter="<?= complaint_resident_escape($filter) ?>"
+                                aria-pressed="<?= $filter === 'All' ? 'true' : 'false' ?>"
+                            >
+                                <?= complaint_resident_escape($label) ?>
+                                <span><?= number_format($complaintStatusCounts[$filter]) ?></span>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="resident-complaint-list">
                         <?php foreach ($complaints as $complaint): ?>
-                            <article class="complaint-item">
+                            <?php
+                            $status = (string)$complaint['status'];
+                            $createdAt = strtotime($complaint['created_at']);
+                            $reviewedAt = $complaint['reviewed_at'] ? strtotime($complaint['reviewed_at']) : false;
+                            ?>
+                            <article
+                                class="resident-complaint-item complaint-report-<?= complaint_resident_escape(strtolower($status)) ?>"
+                                data-resident-complaint-status="<?= complaint_resident_escape($status) ?>"
+                            >
                                 <div class="complaint-item-heading">
-                                    <div>
-                                        <span class="benefit-badge"><?= complaint_resident_escape($complaint['category']) ?></span>
+                                    <div class="resident-complaint-heading-content">
+                                        <div class="complaint-report-tags">
+                                            <span class="benefit-badge"><?= complaint_resident_escape($complaint['category']) ?></span>
+                                            <span class="complaint-reference">Report #<?= (int)$complaint['complaint_id'] ?></span>
+                                        </div>
                                     </div>
                                     <span class="status-badge status-<?= complaint_resident_escape(strtolower($complaint['status'])) ?>"><?= complaint_resident_escape($complaint['status']) ?></span>
                                 </div>
-                                <p><?= nl2br(complaint_resident_escape($complaint['description'])) ?></p>
-                                <?php if ($complaint['location']): ?><p><strong>Location:</strong> <?= complaint_resident_escape($complaint['location']) ?></p><?php endif; ?>
-                                <?php if ($complaint['media_path']): ?>
-                                    <p><a href="../complaint_media.php?complaint_id=<?= (int)$complaint['complaint_id'] ?>" target="_blank" rel="noopener">View attached <?= strpos((string)$complaint['media_mime'], 'video/') === 0 ? 'video' : 'image' ?>: <?= complaint_resident_escape($complaint['media_original_name']) ?></a></p>
-                                <?php endif; ?>
-                                <small>Submitted <?= complaint_resident_escape(date('M j, Y g:i A', strtotime($complaint['created_at']))) ?></small>
-                                <?php if ($complaint['worker_remarks']): ?><p><strong>Barangay response:</strong><br><?= nl2br(complaint_resident_escape($complaint['worker_remarks'])) ?></p><?php endif; ?>
+                                <div class="resident-complaint-content">
+                                    <p class="resident-complaint-status-note"><?= complaint_resident_escape($complaintStatusDescriptions[$status] ?? 'The status of your report has been updated.') ?></p>
+                                    <div class="resident-complaint-details">
+                                        <strong>What happened</strong>
+                                        <p><?= nl2br(complaint_resident_escape($complaint['description'])) ?></p>
+                                    </div>
+                                    <?php if ($complaint['location']): ?>
+                                        <p class="resident-complaint-location"><strong>Location</strong><?= complaint_resident_escape($complaint['location']) ?></p>
+                                    <?php endif; ?>
+                                    <?php if ($complaint['media_path']): ?>
+                                        <a class="resident-complaint-evidence" href="../complaint_media.php?complaint_id=<?= (int)$complaint['complaint_id'] ?>" target="_blank" rel="noopener">
+                                            <span aria-hidden="true"><?= strpos((string)$complaint['media_mime'], 'video/') === 0 ? '▶' : '▧' ?></span>
+                                            View attached <?= strpos((string)$complaint['media_mime'], 'video/') === 0 ? 'video' : 'image' ?>:
+                                            <?= complaint_resident_escape($complaint['media_original_name']) ?>
+                                        </a>
+                                    <?php endif; ?>
+                                    <div class="resident-complaint-timestamps">
+                                        <span><strong>Submitted</strong><time datetime="<?= complaint_resident_escape(date(DATE_ATOM, $createdAt)) ?>"><?= complaint_resident_escape(date('M j, Y g:i A', $createdAt)) ?></time></span>
+                                        <?php if ($reviewedAt !== false): ?>
+                                            <span><strong>Reviewed</strong><time datetime="<?= complaint_resident_escape(date(DATE_ATOM, $reviewedAt)) ?>"><?= complaint_resident_escape(date('M j, Y g:i A', $reviewedAt)) ?></time></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($complaint['worker_remarks']): ?>
+                                        <div class="resident-complaint-response">
+                                            <strong>Barangay response</strong>
+                                            <p><?= nl2br(complaint_resident_escape($complaint['worker_remarks'])) ?></p>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
                             </article>
                         <?php endforeach; ?>
                     </div>
+                    <div class="resident-complaint-filter-empty complaint-empty-state" hidden>
+                        <span class="complaint-empty-mark" aria-hidden="true">i</span>
+                        <h4>No reports in this status</h4>
+                        <p>Select another status above to view your complaints.</p>
+                    </div>
                 <?php endif; ?>
             </section>
+            </section>
+            </div>
         <?php endif; ?>
     </main>
 </div>
+<script>
+const residentComplaintFilters = Array.from(document.querySelectorAll('[data-resident-complaint-filter]'));
+const residentComplaintCards = Array.from(document.querySelectorAll('[data-resident-complaint-status]'));
+const residentComplaintEmpty = document.querySelector('.resident-complaint-filter-empty');
+
+function filterResidentComplaints(status) {
+    let visibleCount = 0;
+    residentComplaintCards.forEach((card) => {
+        const visible = status === 'All' || card.dataset.residentComplaintStatus === status;
+        card.hidden = !visible;
+        if (visible) {
+            visibleCount += 1;
+        }
+    });
+
+    residentComplaintFilters.forEach((filter) => {
+        filter.setAttribute('aria-pressed', filter.dataset.residentComplaintFilter === status ? 'true' : 'false');
+    });
+
+    if (residentComplaintEmpty) {
+        residentComplaintEmpty.hidden = visibleCount > 0;
+    }
+}
+
+residentComplaintFilters.forEach((filter) => {
+    filter.addEventListener('click', () => filterResidentComplaints(filter.dataset.residentComplaintFilter));
+});
+
+const residentComplaintTabs = Array.from(document.querySelectorAll('[data-resident-complaint-tab]'));
+
+function activateResidentComplaintTab(tab, moveFocus) {
+    residentComplaintTabs.forEach((currentTab) => {
+        const selected = currentTab === tab;
+        currentTab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        currentTab.tabIndex = selected ? 0 : -1;
+        currentTab.classList.toggle('is-active', selected);
+        document.getElementById(currentTab.getAttribute('aria-controls')).hidden = !selected;
+    });
+
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.set('tab', tab.dataset.residentComplaintTab);
+    window.history.replaceState(null, '', currentUrl);
+
+    if (moveFocus) {
+        tab.focus();
+    }
+}
+
+residentComplaintTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activateResidentComplaintTab(tab, false));
+    tab.addEventListener('keydown', (event) => {
+        let nextIndex = index;
+        if (event.key === 'ArrowRight') {
+            nextIndex = (index + 1) % residentComplaintTabs.length;
+        } else if (event.key === 'ArrowLeft') {
+            nextIndex = (index - 1 + residentComplaintTabs.length) % residentComplaintTabs.length;
+        } else if (event.key === 'Home') {
+            nextIndex = 0;
+        } else if (event.key === 'End') {
+            nextIndex = residentComplaintTabs.length - 1;
+        } else {
+            return;
+        }
+
+        event.preventDefault();
+        activateResidentComplaintTab(residentComplaintTabs[nextIndex], true);
+    });
+});
+</script>
 </body>
 </html>

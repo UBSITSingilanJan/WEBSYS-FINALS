@@ -458,6 +458,30 @@ CREATE TABLE IF NOT EXISTS `certificate_request_document` (
   CONSTRAINT `fk_certificate_request_document_request` FOREIGN KEY (`request_id`) REFERENCES `certificate_request` (`request_id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS `complaint_report` (
+  `complaint_id` int(11) NOT NULL AUTO_INCREMENT,
+  `resident_id` int(11) NOT NULL,
+  `category` varchar(80) NOT NULL,
+  `title` varchar(150) NOT NULL,
+  `description` text NOT NULL,
+  `location` varchar(255) DEFAULT NULL,
+  `media_path` varchar(255) DEFAULT NULL,
+  `media_mime` varchar(100) DEFAULT NULL,
+  `media_original_name` varchar(255) DEFAULT NULL,
+  `status` enum('Pending','Valid','Invalid') NOT NULL DEFAULT 'Pending',
+  `worker_remarks` text DEFAULT NULL,
+  `reviewed_by` int(11) DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  PRIMARY KEY (`complaint_id`),
+  KEY `idx_complaint_report_resident_created` (`resident_id`, `created_at`),
+  KEY `idx_complaint_report_category_status` (`category`, `status`),
+  KEY `idx_complaint_report_status_created` (`status`, `created_at`),
+  CONSTRAINT `fk_complaint_report_resident` FOREIGN KEY (`resident_id`) REFERENCES `resident_information` (`resident_id`),
+  CONSTRAINT `fk_complaint_report_reviewer` FOREIGN KEY (`reviewed_by`) REFERENCES `user` (`user_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- Backfill distribution history for schedules and releases already in the database.
 INSERT INTO `distribution_history` (`applicant_id`, `action`, `details`, `performed_by`, `created_at`)
 SELECT ds.`applicant_id`, 'Schedule Created',

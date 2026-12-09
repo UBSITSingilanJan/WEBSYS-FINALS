@@ -2,7 +2,9 @@
 
 ## Resident management and applications
 
-For a fresh installation, import `financialaidsystem-v4.sql`. For an existing installation, back up the database and run `migrations/add_resident_application_relationship.sql`, `migrations/allow_applications_without_email.sql`, `migrations/expand_resident_profile.sql`, and `migrations/add_resident_move_in_date.sql`, and `migrations/add_application_document_requirement_label.sql` once each. Existing resident records need their verified move-in date entered through **Manage Residents**. Resident self-registration and worker-created resident records capture the date they moved into the barangay. Workers enter program document requirements one per line; residents can view active programs and upload one file for each listed requirement. Residents become eligible to apply for financial aid after six months; online and worker-created applications are blocked before that date.
+`financialaidsystem-new.sql` is the database schema used by this project. For a fresh installation, import it. For an existing installation, back up the database and apply the required migrations, including `migrations/add_complaint_reports.sql`, once each. Existing resident records need their verified move-in date entered through **Manage Residents**. Resident self-registration and worker-created resident records capture the date they moved into the barangay. Workers enter program document requirements one per line; residents can view active programs and upload one file for each listed requirement. Residents become eligible to apply for financial aid after six months; online and worker-created applications are blocked before that date.
+
+Residents can submit complaints with optional photo or video evidence from **Report a Complaint**. Workers review and mark each report valid or invalid under **Complaints & Reports**. Complaint evidence is limited to 35 MB and is served only to the submitting resident and barangay workers.
 
 ## Project structure
 

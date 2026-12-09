@@ -3,8 +3,8 @@
 ## Installation
 
 1. Back up your existing `financialaidsystem-new` database.
-2. Import `financialaidsystem-new.sql` if this is a fresh installation. It includes the certificate-request schema and distribution-history setup/backfill.
-3. If you already have the database, do not re-import the full dump over it. Back up first and apply only the schema changes needed by that installation.
+2. Import `financialaidsystem-new.sql` if this is a fresh installation. It includes the certificate-request and complaint-report schemas and distribution-history setup/backfill.
+3. If you already have the database, do not re-import the full dump over it. Back up first and apply `migrations/add_complaint_reports.sql` along with any other schema changes needed by that installation.
 4. Confirm `dbconn.php` matches your local MySQL username, password, and database name.
 5. Open the project through XAMPP/Apache.
 
@@ -17,6 +17,7 @@
 - Beneficiary management: approved beneficiary list with assistance received and release history links.
 - Assistance distribution: schedule approved applications; record release verification; generate acknowledgment numbers for verified releases.
 - Reports: applicant status counts, beneficiary counts, program summaries, monthly releases, CSV export, and print view.
+- Complaint reporting: residents can submit categorized complaints with optional image/video evidence; workers can review reports as valid or invalid and see totals by category and review status.
 
 ## Workflow
 

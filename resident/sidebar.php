@@ -5,6 +5,7 @@ $navigation = [
     'profile' => ['profile.php', 'My Profile'],
     'programs' => ['programs.php', 'Programs'],
     'application' => ['../application/index.php', 'Apply Now'],
+    'complaints' => ['report_complaint.php', 'Report a Complaint'],
     'certificates' => ['certificates.php', 'Certificates / Clearance'],
     'logout' => ['logout.php', 'Logout'],
 ];
